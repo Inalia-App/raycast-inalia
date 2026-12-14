@@ -4,7 +4,7 @@ Control [Inalia](https://inalia.app) from your Mac while presenting in Slidev, K
 
 ## Get started
 
-You'll need [Raycast](https://www.raycast.com/) on macOS and a verified [Inalia account](https://inalia.app) with access to talks. No API key is required.
+You'll need [Raycast](https://www.raycast.com/) on macOS and a verified [Inalia account](https://inalia.app) with access to talks. No API key is required for presenter commands.
 
 1. Run **Search Talks** in Raycast. Complete browser sign-in and return to Raycast. Allow write access if you want to change talks or post questions.
 2. If you have no talks yet, run **Create Talk** and enter a title and date. Return to **Search Talks** and select a talk. Press **Return** to open its dashboard or **⌘ K** for all actions, including opening the deck or editing the talk.
@@ -12,11 +12,18 @@ You'll need [Raycast](https://www.raycast.com/) on macOS and a verified [Inalia 
 
 The menu bar prioritizes today's talks, even if older talks are still running. It prefers a single running talk today, then a single unstarted talk today. If neither exists, it falls back to a single running talk on another date. Other commands use the only running talk, then the only unstarted talk scheduled today. If there's no clear match, choose a talk. Search, Start Talk and Feedback Inbox intentionally open a picker. Before a real presentation, check that **demo mode is off**: demo submissions are not saved and highlighting is unavailable.
 
+### Manage Talks with the public API (optional)
+
+For a token-only workflow, run **Manage Talks**. Create a **Public API** token in [Profile → Tokens](https://inalia.app/app/profile/tokens) on a verified Pro account. Paste it into the command’s password preference. Read access covers browsing talks, questions and poll results. Grant write access to create or edit talks, add polls and edit question wording. Changing a question’s wording preserves its existing choices and answers.
+
+This command uses `https://api.inalia.app/v1` directly, never MCP. Its account is determined by the token, which is independent of browser sign-in. Replace expired tokens in command preferences. Signing out of presenter commands does not remove this preference; revoke the token in Inalia to disable it. Use **Search Talks** for live controls, links, audience questions and feedback, which v1 does not provide.
+
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | Search Talks | Search by title, event, location or number across live, upcoming and previous talks. |
+| Manage Talks | Browse and edit talks, create polls, edit prompts and inspect results using a Pro public API token. |
 | Current Talk | Check talk state and control feedback, audience questions and live reactions. |
 | Talk Status | Show question, feedback message and feedback reaction counts. Refreshes about once a minute; optional new-question HUD in preferences. |
 | Open Dashboard | Open the private presenter dashboard. |
@@ -43,7 +50,7 @@ AI is optional. The tools request confirmation before sharing results or creatin
 
 ### Limits and privacy
 
-- The extension uses Inalia's hosted MCP service over HTTPS, including for non-AI commands. Ordinary commands do not call an AI model. Browser OAuth uses PKCE with a temporary loopback callback. Raycast stores credentials in its OAuth token store. No API key or separate MCP configuration is required.
+- Presenter commands use Inalia's hosted MCP service over HTTPS. Manage Talks uses only the public API. Ordinary commands do not call an AI model. Browser OAuth uses PKCE with a temporary loopback callback. Raycast stores credentials in its OAuth token store. No API key or separate MCP configuration is required.
 - The menu bar shows **feedback reactions**, not live emoji activity. Inalia's MCP tools do not expose unique attendance, elapsed presentation time, live reaction totals or star ratings. Counts are snapshots, not a live stream.
 - Highlighting is shared. Answered and hidden flags only organize the local inbox. The extension stores these flags and last-seen counts in Raycast local storage. The most recently copied QR image is kept in extension support storage. Calendar access is requested only when importing an event.
 - Polls are Inalia questions, not separate live sessions. There is no independent close-poll operation. Ending a talk ends participation for **all** its questions. Do not retry a timed-out creation until you check whether it succeeded.
@@ -69,6 +76,6 @@ npx ray lint
 npm run build
 ```
 
-Tests exercise selection, payloads, result aggregation, short codes, mocked MCP pagination and OAuth with a real local callback and mocked provider. They use no Inalia account. Before a release, verify browser consent, refresh, calendar permission, AI confirmations, QR scanning and presentation changes in Raycast using a disposable talk.
+Tests exercise selection, payloads, result aggregation, short codes, mocked public API writes and cursor pagination, MCP pagination and OAuth with a real local callback and mocked provider. They use no Inalia account. Before a release, verify browser consent, refresh, calendar permission, AI confirmations, QR scanning and presentation changes in Raycast using a disposable talk.
 
 [MIT](LICENSE)
