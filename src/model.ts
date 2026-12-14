@@ -52,6 +52,10 @@ export function current(talks: Talk[], today = day()) {
     : talks.filter((t) => t.state === "disabled" && t.scheduled_at.startsWith(today));
   return candidates.length === 1 ? candidates[0] : undefined;
 }
+export function menuBarTalk(talks: Talk[], today = day()) {
+  const scheduled = talks.filter((t) => t.state !== "finished" && t.scheduled_at.startsWith(today));
+  return current(scheduled.length ? scheduled : talks, today);
+}
 export function groups(talks: Talk[], today = day()) {
   const sorted = [...talks].sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
   return [

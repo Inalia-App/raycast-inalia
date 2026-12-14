@@ -12,10 +12,10 @@ import {
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { talks, reactions, total } from "./api";
-import { current } from "./model";
+import { menuBarTalk } from "./model";
 
 async function status() {
-  const t = current(await talks(false));
+  const t = menuBarTalk(await talks(false));
   if (!t) return null;
   if (t.state !== "running") return { t };
   const [questions, messages, stats] = await Promise.all([

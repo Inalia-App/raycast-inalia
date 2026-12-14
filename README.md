@@ -21,7 +21,7 @@ npm run dev
 2. Select a talk. Press **Return** to open its dashboard or **⌘ K** for all actions, including opening the deck or editing the talk.
 3. Set a Raycast alias such as `in` for Search Talks, and global hotkeys for **Show QR Code** and **Audience Questions**. Enable **Talk Status** in Raycast settings for the menu bar.
 
-Commands use the only running talk, then the only unstarted talk scheduled today. If there's no clear match, choose a talk. Search, Start Talk and Feedback Inbox intentionally open a picker. Before a real presentation, check that **demo mode is off**: demo submissions are not saved and highlighting is unavailable.
+The menu bar prioritizes today's talks, even if older talks are still running. It prefers a single running talk today, then a single unstarted talk today. If neither exists, it falls back to a single running talk on another date. Other commands use the only running talk, then the only unstarted talk scheduled today. If there's no clear match, choose a talk. Search, Start Talk and Feedback Inbox intentionally open a picker. Before a real presentation, check that **demo mode is off**: demo submissions are not saved and highlighting is unavailable.
 
 ## Commands
 

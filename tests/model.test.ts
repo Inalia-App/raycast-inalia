@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   current,
+  menuBarTalk,
   groups,
   counts,
   day,
@@ -36,6 +37,19 @@ it("prefers the only running talk and never guesses when ambiguous", () => {
   expect(current([t, { ...t, id: 4 }], today)).toBeUndefined();
   expect(current([t], today)).toBe(t);
   expect(current([t], "2026-10-13")).toBeUndefined();
+});
+it("prioritizes today's talk in the menu bar even with three other talks running", () => {
+  const others = [10, 11, 12].map((id) => ({ ...live, id, scheduled_at: "2026-10-10" }));
+  expect(menuBarTalk([...others, t], today)).toBe(t);
+  expect(menuBarTalk([...others, live], today)).toBe(live);
+  expect(menuBarTalk([...others, t, live], today)).toBe(live);
+  expect(menuBarTalk([others[0], t], today)).toBe(t);
+});
+it("falls back to a single running talk but never guesses between today's talks", () => {
+  const older = { ...live, scheduled_at: "2026-10-10" };
+  expect(menuBarTalk([older, { ...t, state: "finished" }], today)).toBe(older);
+  expect(menuBarTalk([older, t, { ...t, id: 8 }], today)).toBeUndefined();
+  expect(menuBarTalk([live, { ...live, id: 8 }], today)).toBeUndefined();
 });
 it("uses local calendar days and keeps finished talks out of upcoming", () => {
   expect(day(new Date(2026, 9, 12, 23))).toBe(today);
