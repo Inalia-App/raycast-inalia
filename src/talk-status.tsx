@@ -1,5 +1,6 @@
 import {
   Clipboard,
+  Color,
   getPreferenceValues,
   Icon,
   launchCommand,
@@ -36,10 +37,14 @@ export default function Status() {
     launchCommand({ name, type: LaunchType.UserInitiated, context: { talkId: t?.id } });
   return (
     <MenuBarExtra
-      icon="inalia.png"
+      icon={{ source: "inaliaTemplate.png", tintColor: Color.PrimaryText }}
       isLoading={isLoading}
-      title={data?.questions !== undefined ? `💬 ${data.questions}` : undefined}
-      tooltip={t?.title ?? "Inalia"}
+      title={data?.questions?.toString()}
+      tooltip={
+        data?.questions !== undefined
+          ? `${data.t.title} · Audience questions: ${data.questions}`
+          : (t?.title ?? "Inalia")
+      }
     >
       <MenuBarExtra.Item
         title={error ? "Reconnect or Check Inalia" : (t?.title ?? "Search Talks")}
