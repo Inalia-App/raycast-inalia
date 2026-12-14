@@ -1,24 +1,13 @@
-<p align="center"><img src="assets/inalia.png" width="84" alt="Inalia"></p>
-
 # Inalia for Raycast
 
 Control [Inalia](https://inalia.app) from your Mac while presenting in Slidev, Keynote, a browser or an editor. Find a talk, share a QR code, take audience questions and review feedback without switching to the web dashboard.
 
-**Developer preview.** Install from source; this extension isn't in the Raycast Store yet.
-
 ## Get started
 
-Install [Raycast](https://www.raycast.com/) on macOS and Node.js 24. Use a verified Inalia account with access to talks.
-
-```sh
-git clone https://github.com/Inalia-App/raycast-inalia.git
-cd raycast-inalia
-npm ci
-npm run dev
-```
+You'll need [Raycast](https://www.raycast.com/) on macOS and a verified [Inalia account](https://inalia.app) with access to talks. No API key is required.
 
 1. Run **Search Talks** in Raycast. Complete browser sign-in and return to Raycast. Allow write access if you want to change talks or post questions.
-2. Select a talk. Press **Return** to open its dashboard or **⌘ K** for all actions, including opening the deck or editing the talk.
+2. If you have no talks yet, run **Create Talk** and enter a title and date. Return to **Search Talks** and select a talk. Press **Return** to open its dashboard or **⌘ K** for all actions, including opening the deck or editing the talk.
 3. Set a Raycast alias such as `in` for Search Talks, and global hotkeys for **Show QR Code** and **Audience Questions**. Enable **Talk Status** in Raycast settings for the menu bar.
 
 The menu bar prioritizes today's talks, even if older talks are still running. It prefers a single running talk today, then a single unstarted talk today. If neither exists, it falls back to a single running talk on another date. Other commands use the only running talk, then the only unstarted talk scheduled today. If there's no clear match, choose a talk. Search, Start Talk and Feedback Inbox intentionally open a picker. Before a real presentation, check that **demo mode is off**: demo submissions are not saved and highlighting is unavailable.
@@ -60,6 +49,17 @@ AI is optional. The tools request confirmation before sharing results or creatin
 - Polls are Inalia questions, not separate live sessions. There is no independent close-poll operation. Ending a talk ends participation for **all** its questions. Do not retry a timed-out creation until you check whether it succeeded.
 
 ## Development
+
+To install from source, use Node.js 24 and npm:
+
+```sh
+git clone https://github.com/Inalia-App/raycast-inalia.git
+cd raycast-inalia
+npm ci
+npm run dev
+```
+
+To validate the extension and build it for distribution:
 
 ```sh
 npm test
