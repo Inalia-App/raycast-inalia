@@ -33,13 +33,13 @@ The menu bar prioritizes today's talks, even if older talks are still running. I
 
 ### Raycast AI
 
-After signing in, use the Inalia tools in Raycast AI to find talks, read feedback or audience questions, schedule talks and add questions. For example:
+Use **Ask Inalia** or mention `@inalia` in Raycast AI. Raycast connects directly to Inalia’s hosted MCP server and handles its own OAuth consent, separately from Search Talks. No manual MCP installation is needed. For example:
 
 - “Compare feedback from my last two finished talks and suggest three improvements.”
-- “Which questions from my live talk are still marked open on this Mac?”
+- “Which audience questions have the most votes in my live talk?”
 - “Add a yes/no poll to my talk on Friday asking whether people use TypeScript.”
 
-AI is optional. The tools request confirmation before sharing results or creating content. The Feedback Inbox summary action shares up to 20,000 characters of messages per talk, talk titles and reaction counts. Only use AI on content you have permission to share.
+AI is optional. Review Raycast’s tool permissions before granting access: the server offers write and delete operations as well as reads. AI cannot see local answered or hidden flags. Signing out of the extension commands does not disconnect Raycast AI. The Feedback Inbox summary action shares up to 20,000 characters of messages per talk, talk titles and reaction counts. Only use AI on content you have permission to share.
 
 ### Limits and privacy
 
