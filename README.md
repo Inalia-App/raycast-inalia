@@ -4,6 +4,8 @@ Control [Inalia](https://inalia.app) from your Mac while presenting in Slidev, K
 
 ## Get started
 
+**Inalia Pro is required** for presenter commands because they use Inalia's MCP service. [Compare plans](https://inalia.app/pricing).
+
 You'll need [Raycast](https://www.raycast.com/) on macOS and a verified [Inalia account](https://inalia.app) with access to talks. No API key is required.
 
 1. Run **Log in to Inalia** in Raycast. Complete browser sign-in and return to Raycast. Allow write access if you want to change talks or post questions. **Search Talks** can still sign you in automatically. To switch presenter accounts, sign out first.
