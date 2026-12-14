@@ -74,6 +74,21 @@ export function groups(talks: Talk[], today = day()) {
     },
   ];
 }
+export function companionTalk(talks: Talk[], today = day()) {
+  const [live, upcoming, previous] = groups(talks, today);
+  const scheduledToday = (t: Talk) => t.scheduled_at.startsWith(today);
+  // Match the menu bar's preference for today before falling back to other dates.
+  const nextDate = upcoming.items[0]?.scheduled_at.slice(0, 10);
+  const candidates = [
+    live.items.filter(scheduledToday),
+    upcoming.items.filter(scheduledToday),
+    previous.items.filter(scheduledToday),
+    live.items,
+    upcoming.items.filter((t) => t.scheduled_at.slice(0, 10) === nextDate),
+  ].find((items) => items.length);
+  if (!candidates) return undefined;
+  return candidates.length === 1 ? candidates[0] : "multiple";
+}
 export function promptError(prompt: string) {
   const length = prompt.trim().length;
   if (!length || length > 255) return "Enter a question of 1–255 characters.";

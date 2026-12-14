@@ -11,7 +11,7 @@ import {
   showHUD,
 } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
-import { talks, reactions, total } from "./api";
+import { talks, engagement } from "./api";
 import { menuBarTalk } from "./model";
 import { LoginRequired } from "./auth";
 
@@ -19,17 +19,13 @@ async function status() {
   const t = menuBarTalk(await talks(false));
   if (!t) return null;
   if (t.state !== "running") return { t };
-  const [questions, messages, stats] = await Promise.all([
-    total(t.id, "audience_questions"),
-    total(t.id, "feedback_messages"),
-    reactions(t.id, false),
-  ]);
+  const { questions, messages, reactions } = await engagement(t.id);
   const key = `last:${t.id}`;
   const previous = await LocalStorage.getItem<number>(key);
   await LocalStorage.setItem(key, questions);
   if (previous !== undefined && questions > previous && getPreferenceValues<Preferences>().notify)
     await showHUD(`Inalia: ${questions - previous} new audience question(s)`);
-  return { t, questions, messages, reactions: stats.reduce((n, r) => n + r.count, 0) };
+  return { t, questions, messages, reactions };
 }
 export default function Status() {
   const { data: snapshot, error, isLoading, revalidate } = usePromise(status, [], { onError: () => {} });
