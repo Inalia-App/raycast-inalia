@@ -2,9 +2,9 @@
 
 Control [Inalia](https://inalia.app) from your Mac while presenting in Slidev, Keynote, a browser or an editor. Find a talk, share a QR code, take audience questions and review feedback without switching to the web dashboard.
 
-## Get started
+Presenter commands require [Inalia Pro](https://inalia.app/pricing) because they use Inalia's MCP service.
 
-**Inalia Pro is required** for presenter commands because they use Inalia's MCP service. [Compare plans](https://inalia.app/pricing).
+## Get started
 
 You'll need [Raycast](https://www.raycast.com/) on macOS and a verified [Inalia account](https://inalia.app) with access to talks. No API key is required.
 
