@@ -1,6 +1,5 @@
-import { createHash } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
-import { access, disconnect } from "../src/auth";
+import { access, disconnect, management } from "../src/auth";
 import { call, connectPresenter, getTalk, inbox } from "../src/api";
 const mocks = vi.hoisted(() => ({
   getTokens: vi.fn(),
@@ -9,57 +8,77 @@ const mocks = vi.hoisted(() => ({
   getItem: vi.fn(),
   setItem: vi.fn(),
   removeItem: vi.fn(),
-  open: vi.fn(),
+  authorizationRequest: vi.fn(),
+  authorize: vi.fn(),
 }));
 vi.mock("@raycast/api", () => ({
   LocalStorage: mocks,
-  open: mocks.open,
   OAuth: {
     RedirectMethod: { Web: "web" },
     PKCEClient: class {
+      authorizationRequest = mocks.authorizationRequest;
+      authorize = mocks.authorize;
       getTokens = mocks.getTokens;
       setTokens = mocks.setTokens;
       removeTokens = mocks.removeTokens;
     },
   },
 }));
-const realFetch = globalThis.fetch;
+const redirectURI = "https://raycast.com/redirect?packageName=Extension";
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.resetAllMocks();
 });
 it("never opens the browser during menu bar refresh", async () => {
   await expect(access(false)).rejects.toThrow("Log in to Inalia");
-  expect(mocks.open).not.toHaveBeenCalled();
+  expect(mocks.authorize).not.toHaveBeenCalled();
 });
-it("checks loopback state and exchanges a matching PKCE verifier once", async () => {
-  let redirect = "",
-    challenge = "";
+it("uses Raycast PKCE and exchanges the matching verifier once", async () => {
+  mocks.authorizationRequest.mockResolvedValue({ redirectURI, codeVerifier: "verifier" });
+  mocks.authorize.mockResolvedValue({ authorizationCode: "auth-code" });
   const http = vi.fn(async (url: string, options: RequestInit) => {
     if (url.endsWith("/register")) {
-      redirect = JSON.parse(String(options.body)).redirect_uris[0];
+      expect(JSON.parse(String(options.body)).redirect_uris).toEqual([redirectURI]);
       return Response.json({ client_id: "test-client" });
     }
     const form = new URLSearchParams(String(options.body));
-    expect(form.get("redirect_uri")).toBe(redirect);
+    expect(form.get("redirect_uri")).toBe(redirectURI);
     expect(form.get("code")).toBe("auth-code");
-    expect(createHash("sha256").update(form.get("code_verifier")!).digest("base64url")).toBe(challenge);
+    expect(form.get("code_verifier")).toBe("verifier");
     return Response.json({ access_token: "test-access", refresh_token: "test-refresh", expires_in: 3600 });
   });
   vi.stubGlobal("fetch", http);
-  mocks.open.mockImplementation(async (url: string) => {
-    const params = new URL(url).searchParams;
-    challenge = params.get("code_challenge")!;
-    expect(params.get("redirect_uri")).toBe(redirect);
-    expect(new URL(redirect).hostname).toBe("127.0.0.1");
-    expect((await realFetch(`${redirect}?code=wrong&state=wrong`)).status).toBe(400);
-    await realFetch(`${redirect}?code=auth-code&state=${params.get("state")}`);
-  });
   expect(await Promise.all([access(), access()])).toEqual(["test-access", "test-access"]);
+  expect(mocks.authorizationRequest).toHaveBeenCalledWith(
+    expect.objectContaining({ clientId: "test-client", scope: "mcp:read mcp:write" }),
+  );
   expect(http).toHaveBeenCalledTimes(2);
   expect(mocks.setTokens).toHaveBeenCalledOnce();
   await disconnect();
   expect(mocks.removeTokens).toHaveBeenCalledOnce();
+});
+it("uses the registered public client for Manage Talks without registering or mixing scopes", async () => {
+  const clientId = "6c0cdce1-dc5f-4f63-8936-96b449adf85f";
+  mocks.authorizationRequest.mockResolvedValue({ redirectURI, codeVerifier: "api-verifier" });
+  mocks.authorize.mockResolvedValue({ authorizationCode: "api-code" });
+  const http = vi.fn(async (url: string, init: RequestInit) => {
+    expect(url).toBe("https://oauth.inalia.app/oauth/token");
+    expect(Object.fromEntries(new URLSearchParams(String(init.body)))).toEqual({
+      client_id: clientId,
+      grant_type: "authorization_code",
+      code: "api-code",
+      code_verifier: "api-verifier",
+      redirect_uri: redirectURI,
+    });
+    return Response.json({ access_token: "api-access", refresh_token: "refresh", expires_in: 3600 });
+  });
+  vi.stubGlobal("fetch", http);
+  expect(await management.access()).toBe("api-access");
+  expect(mocks.authorizationRequest).toHaveBeenCalledWith(
+    expect.objectContaining({ clientId, scope: "api:read api:write" }),
+  );
+  expect(http).toHaveBeenCalledOnce();
+  expect(mocks.setItem).not.toHaveBeenCalled();
 });
 it("verifies an existing login without opening the browser or listing every talk", async () => {
   mocks.getTokens.mockResolvedValue({ accessToken: "valid", isExpired: () => false });
@@ -73,7 +92,7 @@ it("verifies an existing login without opening the browser or listing every talk
   vi.stubGlobal("fetch", http);
   await connectPresenter();
   expect(http).toHaveBeenCalledOnce();
-  expect(mocks.open).not.toHaveBeenCalled();
+  expect(mocks.authorize).not.toHaveBeenCalled();
   expect(mocks.removeTokens).not.toHaveBeenCalled();
 });
 it.each([401, 403, 503])("reconnects only on rejected credentials (HTTP %i)", async (status) => {
@@ -91,7 +110,7 @@ it("routes rejected refresh tokens to login without prompting in the menu bar", 
   mocks.getItem.mockResolvedValue("client");
   vi.stubGlobal("fetch", async () => Response.json({ error: "invalid_grant" }, { status: 400 }));
   await expect(access(false)).rejects.toThrow("Log in to Inalia");
-  expect(mocks.open).not.toHaveBeenCalled();
+  expect(mocks.authorize).not.toHaveBeenCalled();
 });
 it("rotates expired credentials without opening a browser", async () => {
   mocks.getTokens.mockResolvedValue({ refreshToken: "old", isExpired: () => true });
@@ -102,7 +121,7 @@ it("rotates expired credentials without opening a browser", async () => {
   );
   expect(await access(false)).toBe("access");
   expect(mocks.setTokens).toHaveBeenCalledWith(expect.objectContaining({ refresh_token: "rotated" }));
-  expect(mocks.open).not.toHaveBeenCalled();
+  expect(mocks.authorize).not.toHaveBeenCalled();
 });
 it("loads every MCP page with the talk ID", async () => {
   mocks.getTokens.mockResolvedValue({ accessToken: "test", isExpired: () => false });

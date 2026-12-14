@@ -1,9 +1,9 @@
 import { showHUD } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { disconnect } from "./auth";
+import { disconnect, management } from "./auth";
 export default async function signOut() {
   try {
-    await disconnect();
+    await Promise.all([disconnect(), management.clear()]);
   } catch (error) {
     await showFailureToast(error, { title: "Could not sign out of Inalia. Try again." });
     return;

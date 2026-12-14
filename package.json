@@ -36,6 +36,13 @@
       "mode": "view"
     },
     {
+      "name": "manage-talks",
+      "title": "Manage Talks",
+      "subtitle": "Inalia",
+      "description": "Create and edit talks and polls or review results with Inalia Pro",
+      "mode": "view"
+    },
+    {
       "name": "current-talk",
       "title": "Current Talk",
       "subtitle": "Inalia",
@@ -153,7 +160,7 @@
       "name": "disconnect",
       "title": "Sign out of Inalia",
       "subtitle": "Inalia",
-      "description": "Remove the local Inalia presenter session",
+      "description": "Remove presenter and Manage Talks sessions from this Mac",
       "mode": "no-view"
     }
   ],
