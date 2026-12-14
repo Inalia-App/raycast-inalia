@@ -22,6 +22,22 @@
       "mode": "view"
     },
     {
+      "name": "manage-talks",
+      "title": "Manage Talks",
+      "subtitle": "Inalia",
+      "description": "Browse and edit talks, polls and results with an Inalia Pro public API token",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "publicApiToken",
+          "title": "Public API Token",
+          "description": "Create a Pro token in Inalia → Profile → Tokens → Public API. Enable write access only to create or edit content.",
+          "type": "password",
+          "required": true
+        }
+      ]
+    },
+    {
       "name": "current-talk",
       "title": "Current Talk",
       "subtitle": "Inalia",
