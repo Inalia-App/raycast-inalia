@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import {
   current,
   menuBarTalk,
+  companionTalk,
   groups,
   counts,
   day,
@@ -31,6 +32,21 @@ const t = talk.parse({
   },
 });
 const live = { ...t, id: 3, state: "running" as const };
+it("follows a talk through presentation day and moves on the next day", () => {
+  const next = { ...t, id: 2, scheduled_at: "2026-10-14" };
+  const finished = { ...t, state: "finished" as const };
+  expect(companionTalk([next, t], "2026-10-11")).toBe(t);
+  expect(companionTalk([next, t], today)).toBe(t);
+  expect(companionTalk([next, t, live], today)).toBe(live);
+  expect(companionTalk([next, finished], today)).toBe(finished);
+  expect(companionTalk([next, finished], "2026-10-13")).toBe(next);
+  expect(companionTalk([finished, t], "2026-10-13")).toBeUndefined();
+});
+it("does not guess between equally relevant talks", () => {
+  expect(companionTalk([live, { ...live, id: 4 }], today)).toBe("multiple");
+  expect(companionTalk([t, { ...t, id: 4 }], "2026-10-11")).toBe("multiple");
+  expect(companionTalk([], today)).toBeUndefined();
+});
 it("prefers the only running talk and never guesses when ambiguous", () => {
   expect(current([t, live], today)).toBe(live);
   expect(current([live, { ...live, id: 4 }], today)).toBeUndefined();

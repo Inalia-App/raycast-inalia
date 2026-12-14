@@ -12,6 +12,15 @@ You'll need [Raycast](https://www.raycast.com/) on macOS and a verified [Inalia 
 
 The menu bar prioritizes today's talks, even if older talks are still running. It prefers a single running talk today, then a single unstarted talk today. If neither exists, it falls back to a single running talk on another date. Other commands use the only running talk, then the only unstarted talk scheduled today. If there's no clear match, choose a talk. Search, Start Talk and Feedback Inbox intentionally open a picker. Before a real presentation, check that **demo mode is off**: demo submissions are not saved and highlighting is unavailable.
 
+## Widgets
+
+Open **Manage Widgets** in Raycast and search for Inalia. Sign in through **Search Talks** if prompted.
+
+- **Talk Companion** shows your next presentation, then switches to live totals for audience questions (💬), feedback messages (✉️) and reactions (❤️). Press Return to open audience questions while live or review feedback after finishing. A finished talk stays on the card for the rest of the day unless another talk is live or scheduled today. If several talks match, the card opens Search Talks instead of guessing.
+- **Upcoming Talks** lists up to 12 scheduled presentations in date order. Click a talk to open its controls or use its actions to open slides, share a link or start presenting with confirmation.
+
+Root Search can show talk titles, event details and counts, but not audience messages or question text. Talk Companion refreshes every minute in the background and every 15 seconds while visible during a live talk. Upcoming Talks refreshes hourly in the background. Both reload when shown.
+
 ## Commands
 
 | Command | What it does |
