@@ -12,6 +12,11 @@ const vault = new OAuth.PKCEClient({
 });
 const issuer = "https://oauth.inalia.app/oauth";
 const key = "oauth-client";
+export class LoginRequired extends Error {
+  constructor() {
+    super("Run Log in to Inalia to connect your presenter account.");
+  }
+}
 export async function disconnect() {
   await vault.removeTokens();
   await LocalStorage.removeItem(key);
@@ -24,7 +29,14 @@ async function grant(client: string, params: Record<string, string>) {
     body: new URLSearchParams({ client_id: client, ...params }),
     signal: AbortSignal.timeout(20000),
   });
-  if (!res.ok) throw new Error("Session unavailable. Sign out of Inalia and reconnect.");
+  if (!res.ok) {
+    if (params.grant_type === "refresh_token" && (res.status === 400 || res.status === 401)) {
+      const failure = await res.json().catch(() => null);
+      if (failure?.error === "invalid_grant" || failure?.error === "invalid_client")
+        throw new LoginRequired();
+    }
+    throw new Error(`Inalia authorization failed (HTTP ${res.status}). Please try again.`);
+  }
   const tokens = z
     .object({
       access_token: z.string(),
@@ -117,7 +129,7 @@ async function session(interactive: boolean) {
   const client = await LocalStorage.getItem<string>(key);
   if (client && tokens?.refreshToken)
     return grant(client, { grant_type: "refresh_token", refresh_token: tokens.refreshToken });
-  if (!interactive) throw new Error("Open Search Talks to sign in.");
+  if (!interactive) throw new LoginRequired();
   return login();
 }
 export function access(interactive = true) {
