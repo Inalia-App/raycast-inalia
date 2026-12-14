@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
 import { access, disconnect } from "../src/auth";
-import { call, inbox } from "../src/api";
+import { call, getTalk, inbox } from "../src/api";
 const mocks = vi.hoisted(() => ({
   getTokens: vi.fn(),
   setTokens: vi.fn(),
@@ -92,6 +92,35 @@ it("loads every MCP page with the talk ID", async () => {
     }),
   );
   expect((await inbox(17)).map((q) => q.id)).toEqual([1, 2]);
+});
+it("reloads the selected talk by database ID with updated presentation controls", async () => {
+  mocks.getTokens.mockResolvedValue({ accessToken: "test", isExpired: () => false });
+  const talk = {
+    id: 17,
+    number: 2,
+    title: "CSS Grid",
+    scheduled_at: "2030-05-04",
+    state: "disabled",
+    demo_mode: false,
+    audience_questions_enabled: true,
+    live_reactions_enabled: true,
+    feedback_enabled: false,
+    urls: {
+      admin: "https://example.com/admin",
+      tiny_overview: "https://example.com/o/17",
+      tiny_feedback: "https://example.com/f/17",
+    },
+  };
+  vi.stubGlobal("fetch", async (_url: string, options: RequestInit) => {
+    expect(JSON.parse(String(options.body)).params).toEqual({
+      name: "query_talks",
+      arguments: { action: "get", talk_id: 17 },
+    });
+    return Response.json({ result: { structuredContent: { talk } } });
+  });
+  expect(await getTalk(17)).toEqual(talk);
+  Object.assign(talk, { state: "running", demo_mode: true, feedback_enabled: true });
+  expect(await getTalk(17)).toEqual(talk);
 });
 it("does not retry uncertain writes", async () => {
   mocks.getTokens.mockResolvedValue({ accessToken: "test", isExpired: () => false });
