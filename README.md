@@ -10,7 +10,21 @@ You'll need [Raycast](https://www.raycast.com/) on macOS and a verified [Inalia 
 2. If you have no talks yet, run **Create Talk** and enter a title and date. Return to **Search Talks** and select a talk. Press **Return** to open its dashboard or **⌘ K** for all actions, including opening the deck or editing the talk.
 3. Set a Raycast alias such as `in` for Search Talks, and global hotkeys for **Show QR Code** and **Audience Questions**. Enable **Talk Status** in Raycast settings for the menu bar.
 
-The menu bar prioritizes today's talks, even if older talks are still running. It prefers a single running talk today, then a single unstarted talk today. If neither exists, it falls back to a single running talk on another date. Other commands use the only running talk, then the only unstarted talk scheduled today. If there's no clear match, choose a talk. Search, Start Talk and Feedback Inbox intentionally open a picker. Before a real presentation, check that **demo mode is off**: demo submissions are not saved and highlighting is unavailable.
+## Present a talk
+
+1. **Before you go live**, open **Search Talks**, select your talk and press **⌘ K**. If you see the **Demo** tag, choose **Disable Demo Mode**. Demo submissions aren't saved and you can't highlight questions in demo mode.
+2. **Invite the audience.** Choose **Start Talk** and confirm. Use **Show QR Code** to display the audience code, or choose **Copy Audience Link** and paste the link into the event chat.
+3. **Run a poll.** Use **Create Quick Poll** for a new question or **Browse Questions** for one you prepared. Show the question's QR code and open its results. Leave the talk running between polls: **End Talk** stops participation in every poll.
+4. **Take questions.** Open **Audience Questions** to see what attendees asked. Highlight a question to show it to everyone, or mark it answered just on this Mac.
+5. **Wrap up.** Switch **Show QR Code** to the feedback code or use **Copy Feedback Link** to share the link in chat. When you're ready to stop participation, confirm **End Talk**. Open **Feedback Inbox** to review messages and reactions.
+
+### Which talk will a command use?
+
+- **Search Talks**, **Start Talk** and **Feedback Inbox** let you choose when launched directly from Raycast.
+- Shortcuts like **Show QR Code** use the only running talk. If none are running, they use the only unstarted talk scheduled for today. If the choice is ambiguous, Raycast shows a picker.
+- **Talk Status** applies the same rule to today's unfinished talks first. It only looks at other dates if there are no unfinished talks today. Actions launched from the menu use the talk shown there.
+
+For example, if yesterday's talk is still running and today's only talk hasn't started, **Show QR Code** from Raycast opens yesterday's code. To share today's code, choose **Show QR Code** from the menu bar or from today's talk in **Search Talks**.
 
 ## Commands
 
@@ -48,6 +62,15 @@ AI is optional. Review Raycast’s tool permissions before granting access: the 
 - The menu bar shows **feedback reactions**, not live emoji activity. Inalia's MCP tools do not expose unique attendance, elapsed presentation time, live reaction totals or star ratings. Counts are snapshots, not a live stream.
 - Highlighting is shared. Answered and hidden flags only organize the local inbox. The extension stores these flags and last-seen counts in Raycast local storage. The most recently copied QR image is kept in extension support storage. Calendar access is requested only when importing an event.
 - Polls are Inalia questions, not separate live sessions. There is no independent close-poll operation. Ending a talk ends participation for **all** its questions. Do not retry a timed-out creation until you check whether it succeeded.
+
+## Troubleshooting
+
+| Problem | What to check |
+| --- | --- |
+| The menu bar shows a dash instead of a count. | Check the talk title and state. Counts appear only while the talk is running. Choose **Refresh** to check again without waiting for the next update. |
+| People can't submit questions. | Open **Current Talk** and check that the talk is running and audience questions are enabled. For a poll, share the question's own QR code from **Browse Questions**. |
+| Creating a talk or poll timed out. | Check **Search Talks** for the title or **Browse Questions** for the prompt before trying again. The server may have saved it even if Raycast didn't receive a response. |
+| Raycast shows the wrong account's talks. | Run **Sign out of Inalia**, switch accounts in your browser and open **Search Talks** to sign in again. |
 
 ## Development
 
