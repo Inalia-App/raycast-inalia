@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { access } from "./auth";
+import { access, disconnect, LoginRequired } from "./auth";
 import { answer, audience, feedback, question, reaction, readResult, talk, Talk } from "./model";
 
 export async function call(name: string, args: Record<string, unknown>, interactive = true) {
@@ -16,16 +16,27 @@ export async function call(name: string, args: Record<string, unknown>, interact
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
     signal: AbortSignal.timeout(20000),
   });
+  if (response.status === 401) throw new LoginRequired();
   if (!response.ok)
     throw new Error(
-      response.status === 401
-        ? "Sign out and reconnect Inalia."
-        : response.status === 403
-          ? "Check your Inalia access and permissions."
-          : `Inalia returned HTTP ${response.status}`,
+      response.status === 403
+        ? "Check your Inalia access and permissions."
+        : `Inalia returned HTTP ${response.status}`,
     );
   return readResult(await response.json());
 }
+// Verify cached grants against the server. Only this explicit command may reconnect and retry the read.
+export async function connectPresenter() {
+  const verify = (interactive: boolean) => call("query_talks", { action: "list", per_page: 1 }, interactive);
+  try {
+    await verify(false);
+  } catch (error) {
+    if (!(error instanceof LoginRequired)) throw error;
+    await disconnect();
+    await verify(true);
+  }
+}
+
 const pagination = z.object({ last_page: z.number(), total: z.number() });
 async function pages<T>(
   name: string,

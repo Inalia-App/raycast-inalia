@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
 import { access, disconnect } from "../src/auth";
-import { call, getTalk, inbox } from "../src/api";
+import { call, connectPresenter, getTalk, inbox } from "../src/api";
 const mocks = vi.hoisted(() => ({
   getTokens: vi.fn(),
   setTokens: vi.fn(),
@@ -29,7 +29,7 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 it("never opens the browser during menu bar refresh", async () => {
-  await expect(access(false)).rejects.toThrow("Search Talks");
+  await expect(access(false)).rejects.toThrow("Log in to Inalia");
   expect(mocks.open).not.toHaveBeenCalled();
 });
 it("checks loopback state and exchanges a matching PKCE verifier once", async () => {
@@ -60,6 +60,38 @@ it("checks loopback state and exchanges a matching PKCE verifier once", async ()
   expect(mocks.setTokens).toHaveBeenCalledOnce();
   await disconnect();
   expect(mocks.removeTokens).toHaveBeenCalledOnce();
+});
+it("verifies an existing login without opening the browser or listing every talk", async () => {
+  mocks.getTokens.mockResolvedValue({ accessToken: "valid", isExpired: () => false });
+  const http = vi.fn(async (_url: string, init: RequestInit) => {
+    expect(JSON.parse(String(init.body)).params).toEqual({
+      name: "query_talks",
+      arguments: { action: "list", per_page: 1 },
+    });
+    return Response.json({ result: { structuredContent: { talks: [] } } });
+  });
+  vi.stubGlobal("fetch", http);
+  await connectPresenter();
+  expect(http).toHaveBeenCalledOnce();
+  expect(mocks.open).not.toHaveBeenCalled();
+  expect(mocks.removeTokens).not.toHaveBeenCalled();
+});
+it.each([401, 403, 503])("reconnects only on rejected credentials (HTTP %i)", async (status) => {
+  mocks.getTokens.mockResolvedValueOnce({ accessToken: "test", isExpired: () => false });
+  const http = vi.fn(async () => new Response(null, { status }));
+  vi.stubGlobal("fetch", http);
+  await expect(connectPresenter()).rejects.toThrow();
+  expect(mocks.removeTokens).toHaveBeenCalledTimes(status === 401 ? 1 : 0);
+  expect(http).toHaveBeenCalledTimes(status === 401 ? 2 : 1);
+  if (status === 401)
+    expect(http).toHaveBeenLastCalledWith("https://oauth.inalia.app/oauth/register", expect.anything());
+});
+it("routes rejected refresh tokens to login without prompting in the menu bar", async () => {
+  mocks.getTokens.mockResolvedValue({ refreshToken: "old", isExpired: () => true });
+  mocks.getItem.mockResolvedValue("client");
+  vi.stubGlobal("fetch", async () => Response.json({ error: "invalid_grant" }, { status: 400 }));
+  await expect(access(false)).rejects.toThrow("Log in to Inalia");
+  expect(mocks.open).not.toHaveBeenCalled();
 });
 it("rotates expired credentials without opening a browser", async () => {
   mocks.getTokens.mockResolvedValue({ refreshToken: "old", isExpired: () => true });

@@ -13,6 +13,7 @@ import {
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { talks, reactions, total } from "./api";
 import { menuBarTalk } from "./model";
+import { LoginRequired } from "./auth";
 
 async function status() {
   const t = menuBarTalk(await talks(false));
@@ -31,7 +32,9 @@ async function status() {
   return { t, questions, messages, reactions: stats.reduce((n, r) => n + r.count, 0) };
 }
 export default function Status() {
-  const { data, error, isLoading, revalidate } = usePromise(status, [], { onError: () => {} });
+  const { data: snapshot, error, isLoading, revalidate } = usePromise(status, [], { onError: () => {} });
+  const needsLogin = error instanceof LoginRequired;
+  const data = needsLogin ? undefined : snapshot;
   const t = data?.t;
   async function launch(name: string) {
     try {
@@ -54,8 +57,8 @@ export default function Status() {
       }
     >
       <MenuBarExtra.Item
-        title={error ? "Reconnect or Check Inalia" : (t?.title ?? "Search Talks")}
-        onAction={() => launch(t ? "current-talk" : "search-talks")}
+        title={needsLogin ? "Log in to Inalia" : error ? "Check Inalia" : (t?.title ?? "Search Talks")}
+        onAction={() => launch(needsLogin ? "login" : t ? "current-talk" : "search-talks")}
       />
       {t && (
         <>
