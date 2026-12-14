@@ -4,6 +4,8 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { z } from "zod";
 
+export class SignedOutError extends Error {}
+
 const vault = new OAuth.PKCEClient({
   providerName: "Inalia",
   providerIcon: "inalia.png",
@@ -117,7 +119,7 @@ async function session(interactive: boolean) {
   const client = await LocalStorage.getItem<string>(key);
   if (client && tokens?.refreshToken)
     return grant(client, { grant_type: "refresh_token", refresh_token: tokens.refreshToken });
-  if (!interactive) throw new Error("Open Search Talks to sign in.");
+  if (!interactive) throw new SignedOutError("Open Search Talks to sign in.");
   return login();
 }
 export function access(interactive = true) {

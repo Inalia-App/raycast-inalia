@@ -85,6 +85,14 @@ export async function total(id: number, action: string) {
     (await call("query_results", { action, talk_id: id, per_page: 1 }, false)).pagination,
   ).total;
 }
+export async function engagement(id: number) {
+  const [questions, messages, stats] = await Promise.all([
+    total(id, "audience_questions"),
+    total(id, "feedback_messages"),
+    reactions(id, false),
+  ]);
+  return { questions, messages, reactions: stats.reduce((n, r) => n + r.count, 0) };
+}
 export function control(t: Talk, action: string, audience_question_id?: number) {
   return call("manage_presentation", { talk_id: t.id, action, audience_question_id });
 }
