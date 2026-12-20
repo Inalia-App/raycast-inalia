@@ -32,7 +32,25 @@ import {
 import { attempt, ErrorView, QR, TalkViewProps } from "./shared";
 
 function Results({ talk, q }: { talk: Talk; q: Question }) {
-  const { data, error, isLoading, revalidate } = usePromise(answers, [talk.id, q.id]);
+  return (
+    <PollResults
+      q={q}
+      load={() => answers(talk.id, q.id)}
+      url={`${talk.urls.admin}/questions/${q.number}/results`}
+    />
+  );
+}
+
+export function PollResults({
+  q,
+  load,
+  url,
+}: {
+  q: Pick<Question, "question" | "options" | "type">;
+  load: () => ReturnType<typeof answers>;
+  url?: string;
+}) {
+  const { data, error, isLoading, revalidate } = usePromise(load);
   const [words, setWords] = useState(false);
   if (error) return <ErrorView error={error} retry={revalidate} />;
   const entries = counts(data?.map((a) => a.value) ?? [], words);
@@ -67,10 +85,7 @@ function Results({ talk, q }: { talk: Talk; q: Question }) {
             />
           )}
           <Action.CopyToClipboard content={text} />
-          <Action.OpenInBrowser
-            title="Open Results"
-            url={`${talk.urls.admin}/questions/${q.number}/results`}
-          />
+          {url && <Action.OpenInBrowser title="Open Results" url={url} />}
         </ActionPanel>
       }
     />
@@ -152,7 +167,21 @@ export function Questions({ talk, root }: TalkViewProps) {
   );
 }
 
-type PollFields = { kind: string; prompt: string; options: string };
+export type PollFields = { kind: string; prompt: string; options: string };
+export function usePollForm(submit: (fields: PollFields) => Promise<void>, prompt = "") {
+  const form = useForm<PollFields>({
+    initialValues: { kind: prompt ? "text" : "single_select", prompt, options: "" },
+    validation: {
+      prompt: (value) => promptError(value ?? ""),
+      options: (value): string | undefined =>
+        form.values.kind.endsWith("select") ? choicesError(value ?? "") : undefined,
+    },
+    onSubmit: async (fields) => {
+      await attempt(() => submit(fields));
+    },
+  });
+  return form;
+}
 export function Poll({
   talk,
   root,
@@ -162,17 +191,7 @@ export function Poll({
   generate?: boolean;
   refresh?: () => unknown;
 }) {
-  const { values, itemProps, handleSubmit, reset } = useForm<PollFields>({
-    initialValues: { kind: "single_select", prompt: "", options: "" },
-    validation: {
-      prompt: (value) => promptError(value ?? ""),
-      options: (value): string | undefined =>
-        values.kind.endsWith("select") ? choicesError(value ?? "") : undefined,
-    },
-    onSubmit: async (fields) => {
-      await attempt(() => submit(fields));
-    },
-  });
+  const { values, itemProps, handleSubmit, reset } = usePollForm(submit);
   const [request, setRequest] = useState("");
   const [busy, setBusy] = useState(false);
   const [draftReady, setDraftReady] = useState(false);
@@ -237,7 +256,7 @@ export function Poll({
     }
   }
   if (created) return <Results talk={talk} q={created} />;
-  const { prompt, kind } = values;
+  const { prompt } = values;
   const ai = (
     <Action icon={Icon.Wand} title="Draft from Selected Text with AI" onAction={() => attempt(draft)} />
   );
@@ -254,20 +273,38 @@ export function Poll({
       }
     >
       <Form.Description title="Talk" text={`${talk.title} · ${talk.state}`} />
+      <PollInputs itemProps={itemProps} kind={values.kind} />
+    </Form>
+  );
+}
+
+export function PollInputs({
+  itemProps,
+  kind,
+  rename,
+}: {
+  itemProps: ReturnType<typeof useForm<PollFields>>["itemProps"];
+  kind: string;
+  rename?: boolean;
+}) {
+  return (
+    <>
       <Form.TextField
         {...itemProps.prompt}
         title="Question"
         placeholder="Which topic should we cover next?"
       />
-      <Form.Dropdown {...itemProps.kind} title="Type">
-        <Form.Dropdown.Item value="single_select" title="Single Choice" />
-        <Form.Dropdown.Item value="multiple_select" title="Multiple Choice" />
-        <Form.Dropdown.Item value="yes" title="Yes / No" />
-        <Form.Dropdown.Item value="text" title="Open Text / Word Cloud" />
-      </Form.Dropdown>
-      {kind.endsWith("select") && (
+      {!rename && (
+        <Form.Dropdown {...itemProps.kind} title="Type">
+          <Form.Dropdown.Item value="single_select" title="Single Choice" />
+          <Form.Dropdown.Item value="multiple_select" title="Multiple Choice" />
+          <Form.Dropdown.Item value="yes" title="Yes / No" />
+          <Form.Dropdown.Item value="text" title="Open Text / Word Cloud" />
+        </Form.Dropdown>
+      )}
+      {!rename && kind.endsWith("select") && (
         <Form.TextArea {...itemProps.options} title="Choices" placeholder="One per line" />
       )}
-    </Form>
+    </>
   );
 }
