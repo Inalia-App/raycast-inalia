@@ -12,6 +12,7 @@ export async function call(name: string, args: Record<string, unknown>, interact
       "Content-Type": "application/json",
       Accept: "application/json, text/event-stream",
       "MCP-Protocol-Version": "2025-06-18",
+      "X-Inalia-Client": "raycast",
     },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
     signal: AbortSignal.timeout(20000),

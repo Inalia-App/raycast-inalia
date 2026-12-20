@@ -78,6 +78,7 @@ it("loads every MCP page with the talk ID", async () => {
     "fetch",
     vi.fn(async (url: string, options: RequestInit) => {
       expect(url).toBe("https://mcp.inalia.app/mcp");
+      expect(new Headers(options.headers).get("X-Inalia-Client")).toBe("raycast");
       const { params } = JSON.parse(String(options.body));
       expect(params.name).toBe("query_results");
       expect(params.arguments.talk_id).toBe(17);
