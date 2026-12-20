@@ -13,6 +13,20 @@
     "Productivity",
     "Developer Tools"
   ],
+  "widgets": [
+    {
+      "name": "talk-companion",
+      "title": "Talk Companion",
+      "description": "See your next talk, monitor live engagement and review feedback after presenting",
+      "interval": "1m"
+    },
+    {
+      "name": "upcoming-talks",
+      "title": "Upcoming Talks",
+      "description": "Browse your next presentations and open slides or presenter controls",
+      "interval": "1h"
+    }
+  ],
   "commands": [
     {
       "name": "search-talks",
