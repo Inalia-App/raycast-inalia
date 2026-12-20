@@ -23,7 +23,7 @@ export function Audience({ talk, root }: TalkViewProps) {
   const key = `triage:${talk.id}`;
   const [filter, setFilter] = useState("open");
   const { data, error, isLoading, revalidate } = usePromise(
-    async (id: number) => {
+    async (id: string) => {
       const items = await inbox(id);
       const marks: Record<string, string> = JSON.parse(
         (await LocalStorage.getItem<string>(`triage:${id}`)) ?? "{}",
@@ -43,8 +43,8 @@ export function Audience({ talk, root }: TalkViewProps) {
     }, 15000);
     return () => clearInterval(timer);
   }, [isLoading, revalidate, talk.state]);
-  if (error && !data) return <ErrorView error={error} retry={revalidate} />;
-  async function mark(id: number, value: string) {
+  if (error) return <ErrorView error={error} retry={revalidate} />;
+  async function mark(id: string, value: string) {
     await LocalStorage.setItem(key, JSON.stringify({ ...data?.marks, [id]: value }));
     revalidate();
   }
@@ -82,17 +82,24 @@ export function Audience({ talk, root }: TalkViewProps) {
                 />
                 <Action
                   icon={Icon.Pin}
-                  title={q.highlighted ? "Remove Highlight" : "Highlight for Audience"}
+                  title="Highlight for Audience"
                   onAction={() =>
                     change(
-                      q.highlighted ? "Remove highlight?" : "Highlight for everyone?",
+                      "Highlight for everyone?",
                       q.question,
-                      () =>
-                        control(
-                          talk,
-                          q.highlighted ? "unhighlight" : "highlight",
-                          q.highlighted ? undefined : q.id,
-                        ),
+                      () => control(talk, { highlighted_question_id: q.id }),
+                      revalidate,
+                    )
+                  }
+                />
+                <Action
+                  icon={Icon.PinDisabled}
+                  title="Remove Highlight"
+                  onAction={() =>
+                    change(
+                      "Remove the current highlight?",
+                      talk.title,
+                      () => control(talk, { highlighted_question_id: null }),
                       revalidate,
                     )
                   }
@@ -143,7 +150,7 @@ function Summary({ prompt }: { prompt: string }) {
 export function Feedback({ talk, root }: TalkViewProps) {
   const { push } = useNavigation();
   const { data, error, isLoading, revalidate } = usePromise(
-    async (id: number) => {
+    async (id: string) => {
       const [notes, stats] = await Promise.all([messages(id), reactions(id)]);
       return { notes, stats };
     },

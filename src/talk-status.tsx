@@ -16,7 +16,7 @@ import { menuBarTalk } from "./model";
 import { LoginRequired } from "./auth";
 
 async function status() {
-  const t = menuBarTalk(await talks(false));
+  const t = menuBarTalk(await talks());
   if (!t) return null;
   if (t.state !== "running") return { t };
   const { questions, messages, reactions } = await engagement(t.id);

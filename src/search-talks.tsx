@@ -15,7 +15,7 @@ import {
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useEffect, useRef } from "react";
-import { control, getTalk, talks } from "./api";
+import { control, getTalk, PresentationChange, talks } from "./api";
 import { current, escapeText, groups, Talk } from "./model";
 import { attempt, change, ErrorView, QR } from "./shared";
 import { Poll, Questions } from "./polls";
@@ -38,9 +38,10 @@ const commands: Record<string, string> = {
   "generate-poll": "Generate Poll from Selection",
 };
 const dashboard = (t: Talk) => `${t.urls.admin}/dashboard`;
-function update(t: Talk, action: string, title: string, refresh: () => unknown) {
+function update(t: Talk, action: PresentationChange, title: string, refresh: () => unknown) {
   const warning =
-    action === "enable_demo" || (t.demo_mode && action === "run")
+    (typeof action === "object" && "demo_mode" in action && action.demo_mode) ||
+    (t.demo_mode && action === "run")
       ? "\nDemo mode: responses will not be saved."
       : action === "finish"
         ? "\nThis ends participation for everyone."
@@ -98,7 +99,7 @@ function Actions({
         <Action
           icon={Icon.Switch}
           title={toggle}
-          onAction={() => update(t, t.demo_mode ? "disable_demo" : "enable_demo", toggle, refresh)}
+          onAction={() => update(t, { demo_mode: !t.demo_mode }, toggle, refresh)}
         />
         {(["audience_questions", "feedback", "live_reactions"] as const).map((feature) => {
           const enabled = t[`${feature}_enabled`];
@@ -108,7 +109,7 @@ function Actions({
               key={feature}
               icon={Icon.Switch}
               title={title}
-              onAction={() => update(t, `${enabled ? "disable" : "enable"}_${feature}`, title, refresh)}
+              onAction={() => update(t, { [`${feature}_enabled`]: !enabled }, title, refresh)}
             />
           );
         })}
@@ -125,8 +126,13 @@ function Actions({
         <Action.Push icon={Icon.Heart} title="Feedback Inbox" target={<Feedback talk={t} />} />
       </ActionPanel.Section>
       <ActionPanel.Section>
-        <Action.OpenInBrowser title="Edit Talk" url={t.urls.admin} />
-        <Action.Push icon={Icon.Plus} title="Create Talk" target={<CreateTalk />} />
+        <Action.Push
+          icon={Icon.Pencil}
+          title="Edit Talk"
+          target={<CreateTalk talk={t} refresh={refresh} />}
+        />
+        <Action.OpenInBrowser title="Open Talk in Browser" url={t.urls.admin} />
+        <Action.Push icon={Icon.Plus} title="Create Talk" target={<CreateTalk refresh={refresh} />} />
         <Action
           icon={Icon.TwoArrowsClockwise}
           title="Refresh"
@@ -139,7 +145,7 @@ function Actions({
     </ActionPanel>
   );
 }
-function SelectedTalk({ id, refreshList }: { id: number; refreshList: () => unknown }) {
+function SelectedTalk({ id, refreshList }: { id: string; refreshList: () => unknown }) {
   const { data, error, revalidate } = usePromise(getTalk, [id]);
   if (error) return <ErrorView error={error} retry={revalidate} />;
   if (!data) return <Detail isLoading />;
@@ -195,7 +201,7 @@ const instant = [
   "end-talk",
   "toggle-demo",
 ];
-export default function Search(props: LaunchProps<{ launchContext: { talkId?: number } }>) {
+export default function Search(props: LaunchProps<{ launchContext: { talkId?: string } }>) {
   const command = environment.entryPointName;
   const { data, error, isLoading, revalidate } = usePromise(talks, []);
   const { push } = useNavigation();
@@ -223,7 +229,7 @@ export default function Search(props: LaunchProps<{ launchContext: { talkId?: nu
       case "toggle-demo":
         return update(
           t,
-          t.demo_mode ? "disable_demo" : "enable_demo",
+          { demo_mode: !t.demo_mode },
           t.demo_mode ? "Disable Demo Mode" : "Enable Demo Mode",
           revalidate,
         );
@@ -240,7 +246,7 @@ export default function Search(props: LaunchProps<{ launchContext: { talkId?: nu
       void attempt(() => run(target));
     }
   }, [target, command]);
-  if (error && !data) return <ErrorView error={error} retry={revalidate} />;
+  if (error) return <ErrorView error={error} retry={revalidate} />;
   if (target && !instant.includes(command))
     return <Screen root command={command} t={target} refresh={revalidate} />;
   return (
@@ -250,14 +256,10 @@ export default function Search(props: LaunchProps<{ launchContext: { talkId?: nu
     >
       <List.EmptyView
         title={isLoading ? "Connecting to Inalia…" : "No matching talks"}
-        description={
-          isLoading
-            ? "If prompted, complete sign-in in your browser."
-            : "Create a talk or try another search."
-        }
+        description={isLoading ? undefined : "Create a talk or try another search."}
         actions={
           <ActionPanel>
-            <Action.Push icon={Icon.Plus} title="Create Talk" target={<CreateTalk />} />
+            <Action.Push icon={Icon.Plus} title="Create Talk" target={<CreateTalk refresh={revalidate} />} />
             <Action
               icon={Icon.TwoArrowsClockwise}
               title="Refresh"

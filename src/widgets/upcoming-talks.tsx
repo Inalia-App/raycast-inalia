@@ -5,7 +5,7 @@ import { groups } from "../model";
 import { fallback, schedule, talkActions } from "./shared";
 
 async function upcoming() {
-  const [, next] = groups(await talks(false));
+  const [, next] = groups(await talks());
   return next.items.slice(0, 12);
 }
 

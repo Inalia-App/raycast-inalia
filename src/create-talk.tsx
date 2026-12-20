@@ -13,9 +13,10 @@ import { runAppleScript, useForm, usePromise } from "@raycast/utils";
 import { randomUUID } from "node:crypto";
 import { useState } from "react";
 import { z } from "zod";
-import { call } from "./api";
+import { saveTalk } from "./api";
+import { access } from "./auth";
 import { attempt, ErrorView } from "./shared";
-import { day, talk } from "./model";
+import { Talk } from "./model";
 
 const event = z.object({ title: z.string(), date: z.string(), location: z.string().nullish() });
 type Event = z.infer<typeof event>;
@@ -62,11 +63,29 @@ function Calendar({ choose }: { choose: (item: Event) => void }) {
     </List>
   );
 }
-type TalkFields = { title: string; date: Date | null; location: string };
-export default function CreateTalk() {
+type TalkFields = {
+  title: string;
+  description: string;
+  date: Date | null;
+  event: string;
+  location: string;
+  deck: string;
+};
+export default function CreateTalk({ talk, refresh }: { talk?: Talk; refresh?: () => unknown }) {
+  const { error, isLoading, revalidate } = usePromise(async () => {
+    await access();
+  });
+  const label = talk ? "Save Talk" : "Create Talk";
   const [busy, setBusy] = useState(false);
   const { handleSubmit, itemProps, reset } = useForm<TalkFields>({
-    initialValues: { title: "", date: new Date(), location: "" },
+    initialValues: {
+      title: talk?.title ?? "",
+      description: talk?.description ?? "",
+      date: talk ? new Date(talk.instant) : new Date(),
+      event: talk?.event_name ?? "",
+      location: talk?.event_location ?? "",
+      deck: talk?.deck_url ?? "",
+    },
     validation: {
       title: (value) => (value?.trim() ? undefined : "Enter a talk title."),
       date: (value) => (value ? undefined : "Choose a date."),
@@ -77,54 +96,79 @@ export default function CreateTalk() {
   });
   const [key] = useState(randomUUID);
   const { pop } = useNavigation();
-  async function submit({ title, date, location }: TalkFields) {
+  async function submit({ title, description, date, event, location, deck }: TalkFields) {
     if (!date) return;
     if (
       busy ||
       !(await confirmAlert({
-        title: "Create this talk in Inalia?",
-        message: `${title} · ${day(date)} · ${location}`,
+        title: `${label}?`,
+        message: `${title} · ${date.toLocaleString()} · ${location}`,
       }))
     )
       return;
     setBusy(true);
     try {
-      const result = await call("manage_talks", {
-        action: "create",
-        idempotency_key: key,
-        data: { title: title.trim(), scheduled_at: day(date), event_location: location || null },
-      });
-      const created = talk.parse(result.talk);
-      await showToast(Toast.Style.Success, "Talk created", created.title);
+      const saved = await saveTalk(
+        {
+          title: title.trim(),
+          description: description.trim() || title.trim(),
+          date,
+          event_name: event.trim() || null,
+          event_location: location.trim() || null,
+          deck_url: deck.trim() || null,
+        },
+        key,
+        talk,
+      );
       pop();
+      refresh?.();
+      await showToast(Toast.Style.Success, talk ? "Talk updated" : "Talk created", saved.title);
     } finally {
       setBusy(false);
     }
   }
+  if (error) return <ErrorView error={error} retry={revalidate} />;
+  if (isLoading) return <Form isLoading />;
   return (
     <Form
       isLoading={busy}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Create Talk" icon={Icon.Plus} onSubmit={handleSubmit} />
-          <Action.Push
-            title="Choose Calendar Event"
-            icon={Icon.Calendar}
-            target={
-              <Calendar
-                choose={(e) => {
-                  reset({ title: e.title, date: new Date(e.date), location: e.location ?? "" });
-                }}
-              />
-            }
-          />
+          <Action.SubmitForm title={label} icon={talk ? Icon.Pencil : Icon.Plus} onSubmit={handleSubmit} />
+          {!talk && (
+            <Action.Push
+              title="Choose Calendar Event"
+              icon={Icon.Calendar}
+              target={
+                <Calendar
+                  choose={(e) => {
+                    reset({
+                      title: e.title,
+                      date: new Date(e.date),
+                      location: e.location ?? "",
+                      description: "",
+                      event: "",
+                      deck: "",
+                    });
+                  }}
+                />
+              }
+            />
+          )}
         </ActionPanel>
       }
     >
       <Form.TextField {...itemProps.title} title="Talk Title" placeholder="Building Accessible Apps" />
-      <Form.DatePicker {...itemProps.date} title="Date" type={Form.DatePicker.Type.Date} />
+      <Form.TextArea
+        {...itemProps.description}
+        title="Description"
+        placeholder="Defaults to the talk title"
+      />
+      <Form.DatePicker {...itemProps.date} title="Local Time" type={Form.DatePicker.Type.DateTime} />
+      <Form.TextField {...itemProps.event} title="Event" />
       <Form.TextField {...itemProps.location} title="Location" placeholder="Room 204" />
-      <Form.Description text="Use Actions → Choose Calendar Event to prefill from Calendar. Only these fields are shared when you confirm." />
+      <Form.TextField {...itemProps.deck} title="Deck URL" />
+      {!talk && <Form.Description text="Use Actions → Choose Calendar Event to prefill from Calendar." />}
     </Form>
   );
 }

@@ -6,7 +6,7 @@ import { companionTalk } from "../model";
 import { fallback, schedule, talkActions } from "./shared";
 
 async function companion() {
-  const talk = companionTalk(await talks(false));
+  const talk = companionTalk(await talks());
   if (!talk || talk === "multiple") return talk;
   const stats = talk.state === "disabled" ? undefined : await engagement(talk.id).catch(() => undefined);
   return { talk, stats };
