@@ -2,6 +2,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { access, disconnect, LoginRequired } from "../src/auth";
 import { account, engagement, renamePoll, talks } from "../src/api";
 import login from "../src/login";
+import { launch } from "../src/launch";
+import { fallback } from "../src/widgets/shared";
 import logout from "../src/disconnect";
 
 const mocks = vi.hoisted(() => ({
@@ -13,12 +15,19 @@ const mocks = vi.hoisted(() => ({
   failure: vi.fn(),
   confirm: vi.fn(),
   hud: vi.fn(),
+  launchCommand: vi.fn(),
   toast: { hide: vi.fn(), title: "" },
 }));
 vi.mock("@raycast/api", () => ({
   showToast: async () => mocks.toast,
   confirmAlert: mocks.confirm,
   showHUD: mocks.hud,
+  environment: { entryPointMode: "menu-bar" },
+  launchCommand: mocks.launchCommand,
+  LaunchType: { UserInitiated: "user" },
+  Action: "action",
+  ActionPanel: "panel",
+  Icon: { Person: "person" },
   Toast: { Style: { Animated: 0, Success: 1 } },
   OAuth: {
     RedirectMethod: { Web: "web" },
@@ -87,6 +96,24 @@ it.each([false, true])("only Login starts PKCE and verifies the account (revoked
     expect.objectContaining({ headers: expect.objectContaining({ Authorization: "Bearer valid" }) }),
   );
   expect(mocks.toast.title).toContain("@presenter");
+});
+
+it("reports failed menu-bar launches with a HUD only", async () => {
+  mocks.launchCommand.mockRejectedValue(new Error("Disabled"));
+  await launch("login");
+  expect(mocks.launchCommand).toHaveBeenCalledWith(expect.objectContaining({ name: "login", type: "user" }));
+  expect(mocks.hud).toHaveBeenCalledOnce();
+  expect(mocks.failure).not.toHaveBeenCalled();
+});
+
+it.each([true, false])("refreshes the widget only after a verified login (success: %s)", async (success) => {
+  mocks.getTokens.mockResolvedValue(valid);
+  vi.stubGlobal("fetch", async () => (success ? Response.json(user) : new Response(null, { status: 503 })));
+  const refresh = vi.fn(async () => {});
+  const { actions } = fallback(refresh, new LoginRequired());
+  await actions.props.children[0].props.onAction();
+  expect(refresh).toHaveBeenCalledTimes(success ? 1 : 0);
+  expect(mocks.failure).toHaveBeenCalledTimes(success ? 0 : 1);
 });
 
 it("checks an existing session without consent and can sign out", async () => {
