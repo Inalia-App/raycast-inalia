@@ -2,7 +2,7 @@
 
 Present from your Mac. Start a talk, share a QR code, run polls and review audience questions without leaving Raycast.
 
-Run **Log in to Inalia**, then **Search Talks**. Requires a verified [Inalia Pro](https://inalia.app/pricing) account. No API token needed.
+Run **Log in to Inalia** once for commands and widgets, then **Search Talks**. **Ask Inalia** connects separately on first use. Requires a verified [Inalia Pro](https://inalia.app/pricing) account.
 
 [Read the Raycast guide →](https://inalia.app/docs/presenting/raycast)
 

@@ -6,6 +6,8 @@ import {
   Detail,
   environment,
   Icon,
+  launchCommand,
+  LaunchType,
   showHUD,
   showInFinder,
   showToast,
@@ -18,6 +20,7 @@ import { homedir } from "node:os";
 import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import QRCode from "qrcode";
+import { LoginRequired } from "./auth";
 import { escapeText, Talk } from "./model";
 
 export async function attempt<T>(work: () => Promise<T>) {
@@ -46,6 +49,13 @@ export function ErrorView({ error, retry }: { error: Error; retry: () => unknown
       markdown={`# Inalia\n\n${escapeText(error.message)}`}
       actions={
         <ActionPanel>
+          {error instanceof LoginRequired && (
+            <Action
+              title="Log in to Inalia"
+              icon={Icon.Person}
+              onAction={() => launchCommand({ name: "login", type: LaunchType.UserInitiated })}
+            />
+          )}
           <Action
             icon={Icon.TwoArrowsClockwise}
             title="Try Again"

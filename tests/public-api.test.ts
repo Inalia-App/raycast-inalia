@@ -1,80 +1,156 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { createPoll, listAnswers, listPolls, listTalks, renamePoll, saveTalk } from "../src/public-api";
+import {
+  answers,
+  control,
+  createPoll,
+  engagement,
+  getTalk,
+  inbox,
+  messages,
+  questions,
+  renamePoll,
+  saveTalk,
+  slidev,
+  talks,
+} from "../src/api";
+import { talk } from "../src/model";
 
-const management = vi.hoisted(() => ({ access: vi.fn(async () => "api-access"), clear: vi.fn() }));
-vi.mock("../src/auth", () => ({ management, LoginRequired: Error }));
+vi.mock("../src/auth", () => ({ access: async () => "api-access" }));
 afterEach(() => vi.unstubAllGlobals());
 const base = "https://api.inalia.app/v1";
-const talk = {
+const raw = {
   id: "987654321098765432",
+  number: 4,
   title: "CSS",
-  scheduled_at: "2030-01-02T18:00:00Z",
+  scheduled_at: "2030-01-02T18:00:00.000000Z",
+  timezone: "Europe/Paris",
   description: "Grid",
+  status: "running",
+  demo_mode: false,
+  audience_questions_enabled: true,
+  feedback_enabled: true,
+  live_reactions_enabled: false,
+  urls: {
+    admin: "https://example.com/t/4",
+    tiny_overview: "https://example.com/o/1",
+    tiny_feedback: "https://example.com/f/1",
+  },
 };
-const poll = { id: "22", talk_id: talk.id, type: "text", question: "Why?" };
+const t = talk.parse(raw);
+const poll = { id: "22", number: 2, type: "text", question: "Why?", tiny_url: "https://example.com/q/abc" };
+const page = (data: unknown[], next_cursor: string | null = null) =>
+  Response.json({ data, meta: { next_cursor } });
 
-it("checks the connected account and preserves decimal IDs and opaque cursors", async () => {
+it("uses only authenticated public API requests and preserves decimal IDs and cursors", async () => {
   const http = vi
     .fn()
-    .mockResolvedValueOnce(Response.json({ data: { username: "presenter" } }))
-    .mockResolvedValueOnce(Response.json({ data: [talk], meta: { next_cursor: "a+/=" } }))
-    .mockResolvedValueOnce(Response.json({ data: [], meta: { next_cursor: null } }))
-    .mockResolvedValueOnce(Response.json({ data: [poll], meta: { next_cursor: null } }))
-    .mockResolvedValueOnce(Response.json({ data: [{ value: "Hi" }], meta: { next_cursor: null } }));
+    .mockResolvedValueOnce(page([raw], "a+/="))
+    .mockResolvedValueOnce(page([]))
+    .mockResolvedValueOnce(Response.json({ data: raw }))
+    .mockResolvedValueOnce(page([poll]))
+    .mockResolvedValueOnce(page([{ value: "Hi" }]))
+    .mockResolvedValueOnce(Response.json({ data: { component: "<Poll />" } }));
   vi.stubGlobal("fetch", http);
-  expect(await listTalks()).toEqual({ username: "presenter", talks: [talk] });
-  expect(await listPolls(talk.id)).toEqual([poll]);
-  expect(await listAnswers(poll.id)).toEqual([{ value: "Hi" }]);
+  expect(await talks()).toEqual([t]);
+  expect(await getTalk(t.id)).toEqual(t);
+  expect(await questions(t.id)).toEqual([poll]);
+  expect(await answers(poll.id)).toEqual([{ value: "Hi" }]);
+  expect(await slidev(poll.id)).toBe("<Poll />");
   expect(http.mock.calls.map(([url]) => url)).toEqual([
-    `${base}/me`,
     `${base}/talks`,
     `${base}/talks?cursor=a%2B%2F%3D`,
-    `${base}/talks/${talk.id}/questions`,
+    `${base}/talks/${t.id}`,
+    `${base}/talks/${t.id}/questions`,
     `${base}/questions/22/results`,
+    `${base}/questions/22/slidev`,
   ]);
   for (const [, init] of http.mock.calls) {
     expect(init.redirect).toBe("error");
-    expect(init.headers.Authorization).toBe("Bearer api-access");
+    expect(init.headers).toMatchObject({ Authorization: "Bearer api-access", "X-Inalia-Client": "raycast" });
   }
 });
 
 it("stops on repeated cursors", async () => {
-  const http = vi.fn(() => Response.json({ data: [], meta: { next_cursor: "again" } }));
+  const http = vi.fn(() => page([], "again"));
   vi.stubGlobal("fetch", http);
-  await expect(listPolls(talk.id)).rejects.toThrow("repeated page");
+  await expect(talks()).rejects.toThrow("repeated page");
   expect(http).toHaveBeenCalledTimes(2);
 });
 
-it("clears revoked access without reopening consent or replaying writes", async () => {
-  const http = vi.fn(async () => new Response(null, { status: 401 }));
-  vi.stubGlobal("fetch", http);
-  await expect(renamePoll(poll.id, "Change")).rejects.toThrow("Manage Talks");
-  expect(management.access).toHaveBeenLastCalledWith(false);
-  expect(management.clear).toHaveBeenCalledOnce();
-  expect(http).toHaveBeenCalledOnce();
-});
-
-it("patches only changed fields, leaving the schedule and poll options alone", async () => {
+it("loads engagement in one request and paginates private inboxes separately", async () => {
+  const q = { id: "99", question: "How?", votes_count: 3, highlighted: false };
   const http = vi
     .fn()
-    .mockResolvedValueOnce(Response.json({ data: talk }))
+    .mockResolvedValueOnce(
+      Response.json({
+        data: {
+          audience_questions_count: 4,
+          feedback_messages_count: 1,
+          feedback_reactions: [{ emoji: "❤️", description: "Love", count: 2 }],
+        },
+      }),
+    )
+    .mockResolvedValueOnce(page([q]))
+    .mockResolvedValueOnce(page([{ message: "Hello" }]));
+  vi.stubGlobal("fetch", http);
+  expect(await engagement(t.id)).toMatchObject({ questions: 4, messages: 1, reactions: 2 });
+  expect(await inbox(t.id)).toEqual([q]);
+  expect(await messages(t.id)).toEqual([{ message: "Hello" }]);
+  expect(http.mock.calls.map(([url]) => url)).toEqual(
+    ["engagement", "audience-questions", "feedback-messages"].map((path) => `${base}/talks/${t.id}/${path}`),
+  );
+});
+
+it("uses participation routes and partial presentation changes", async () => {
+  const http = vi.fn(async (_url, _init) => Response.json({ data: raw }));
+  vi.stubGlobal("fetch", http);
+  await control(t, "run");
+  await control(t, "finish");
+  await control(t, { demo_mode: true });
+  await control(t, { highlighted_question_id: "88" });
+  await control(t, { highlighted_question_id: null });
+  expect(http.mock.calls.map(([url, init]) => [url, init.method, init.body])).toEqual([
+    [`${base}/talks/${t.id}/run`, "POST", undefined],
+    [`${base}/talks/${t.id}/finish`, "POST", undefined],
+    ...[{ demo_mode: true }, { highlighted_question_id: "88" }, { highlighted_question_id: null }].map(
+      (body) => [`${base}/talks/${t.id}/presentation`, "PATCH", JSON.stringify(body)],
+    ),
+  ]);
+});
+
+it("sends an instant, time zone and idempotency key on create but patches only changed fields", async () => {
+  const http = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ data: raw }))
+    .mockResolvedValueOnce(Response.json({ data: raw }))
     .mockResolvedValueOnce(Response.json({ data: poll }));
   vi.stubGlobal("fetch", http);
-  await saveTalk({ title: "CSS Grid", scheduled_at: talk.scheduled_at }, talk);
+  const fields = { title: "CSS Grid", date: new Date(raw.scheduled_at), description: raw.description };
+  await saveTalk(fields, "key");
+  await saveTalk(fields, "key", t);
   await renamePoll(poll.id, " How? ");
   expect(http.mock.calls.map(([url, init]) => [url, init.method, JSON.parse(init.body)])).toEqual([
-    [`${base}/talks/${talk.id}`, "PATCH", { title: "CSS Grid" }],
+    [
+      `${base}/talks`,
+      "POST",
+      expect.objectContaining({
+        scheduled_at: fields.date.toISOString(),
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        idempotency_key: "key",
+      }),
+    ],
+    [`${base}/talks/${t.id}`, "PATCH", { title: "CSS Grid" }],
     [`${base}/questions/22`, "PATCH", { question: "How?" }],
   ]);
 });
 
-it("expands poll choices into v1 options instead of MCP shorthand", async () => {
+it("expands poll choices into public API options", async () => {
   const http = vi.fn(async (_url, init) => Response.json({ data: { ...poll, ...JSON.parse(init.body) } }));
   vi.stubGlobal("fetch", http);
-  await createPoll(talk.id, "Which?", "multiple_select", "A\nB");
+  const created = await createPoll(t.id, "Which?", "multiple_select", "A\nB");
+  expect(created.tiny_url).toBe(poll.tiny_url);
   const [url, init] = http.mock.calls[0];
-  expect(url).toBe(`${base}/talks/${talk.id}/questions`);
-  expect(init.method).toBe("POST");
+  expect(url).toBe(`${base}/talks/${t.id}/questions`);
   expect(JSON.parse(init.body)).toMatchObject({
     type: "multiple_select",
     options: {
@@ -89,15 +165,11 @@ it("expands poll choices into v1 options instead of MCP shorthand", async () => 
   });
 });
 
-it("surfaces field errors and never retries a write or falls back to MCP", async () => {
-  const http = vi
-    .fn()
-    .mockResolvedValueOnce(
-      Response.json({ error: { fields: { title: ["Title too long"] } } }, { status: 422 }),
-    )
-    .mockResolvedValueOnce(new Response(null, { status: 503 }));
+it("surfaces v1 field errors without retrying", async () => {
+  const http = vi.fn(async () =>
+    Response.json({ error: { fields: { question: ["Too long"] } } }, { status: 422 }),
+  );
   vi.stubGlobal("fetch", http);
-  await expect(saveTalk({ title: "CSS", scheduled_at: talk.scheduled_at })).rejects.toThrow("Title too long");
-  await expect(createPoll(talk.id, "Why?", "text", "")).rejects.toThrow("503");
-  expect(http).toHaveBeenCalledTimes(2);
+  await expect(renamePoll("22", "Change")).rejects.toThrow("Too long");
+  expect(http).toHaveBeenCalledOnce();
 });

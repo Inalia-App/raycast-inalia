@@ -1,27 +1,37 @@
 import { z } from "zod";
-import Sqids from "sqids";
 
-const id = z.number().int().positive();
+export const id = z.string().regex(/^[1-9]\d{0,17}$/);
+const number = z.number().int().positive();
 const link = z.url({ protocol: /^https$/ });
-export const talk = z.object({
-  id,
-  number: id,
-  title: z.string(),
-  scheduled_at: z.string(),
-  state: z.enum(["running", "finished", "disabled"]),
-  demo_mode: z.boolean(),
-  event_name: z.string().nullish(),
-  event_location: z.string().nullish(),
-  deck_url: z.string().nullish(),
-  audience_questions_enabled: z.boolean(),
-  live_reactions_enabled: z.boolean(),
-  feedback_enabled: z.boolean(),
-  urls: z.object({ admin: link, tiny_feedback: link, tiny_overview: link }),
-});
+export const talk = z
+  .object({
+    id,
+    number,
+    title: z.string(),
+    description: z.string().nullish(),
+    scheduled_at: z.iso.datetime(),
+    timezone: z.string().nullish(),
+    status: z.enum(["running", "finished", "disabled"]),
+    demo_mode: z.boolean(),
+    event_name: z.string().nullish(),
+    event_location: z.string().nullish(),
+    deck_url: z.string().nullish(),
+    audience_questions_enabled: z.boolean(),
+    live_reactions_enabled: z.boolean(),
+    feedback_enabled: z.boolean(),
+    urls: z.object({ admin: link, tiny_feedback: link, tiny_overview: link }),
+  })
+  .transform(({ status, scheduled_at, ...data }) => ({
+    ...data,
+    state: status,
+    scheduled_at: day(new Date(scheduled_at)),
+    instant: scheduled_at,
+  }));
 export type Talk = z.infer<typeof talk>;
 export const question = z.object({
   id,
-  number: id,
+  number,
+  tiny_url: link,
   question: z.string(),
   type: z.string(),
   options: z
@@ -112,13 +122,6 @@ export function pollInput(prompt: string, type: string, options: string) {
   const choices = type === "yes" ? ["Yes", "No"] : parseChoices(options);
   return { question, type: type === "yes" ? "single_select" : type, choices };
 }
-const codes = new Sqids({ minLength: 6 });
-export function pollLink(t: Talk, q: Question) {
-  const url = new URL(t.urls.tiny_overview);
-  if (url.pathname !== `/o/${codes.encode([t.id])}`)
-    throw new Error("Short link format changed. Open the dashboard instead.");
-  return new URL(`/q/${codes.encode([q.id])}`, url).href;
-}
 export function counts(values: unknown[], words = false) {
   const result = new Map<string, number>();
   for (const value of values.flat()) {
@@ -133,23 +136,4 @@ export function counts(values: unknown[], words = false) {
 }
 export function escapeText(text: string) {
   return text.replace(/[\\`*_{}[\]()#+.!|<>~-]/g, "\\$&");
-}
-export function readResult(payload: unknown) {
-  const response = z
-    .object({
-      error: z.object({ message: z.string() }).optional(),
-      result: z
-        .object({
-          isError: z.boolean().optional(),
-          content: z.array(z.object({ text: z.string().optional() })).optional(),
-          structuredContent: z.unknown().optional(),
-        })
-        .optional(),
-    })
-    .parse(payload);
-  if (!response.result || response.result.isError)
-    throw new Error(
-      response.error?.message ?? response.result?.content?.[0]?.text ?? "Inalia declined the request.",
-    );
-  return response.result.structuredContent ?? JSON.parse(response.result.content?.[0]?.text ?? "{}");
 }
