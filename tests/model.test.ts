@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import {
   current,
-  menuBarTalk,
+  deckUrl,
   companionTalk,
   groups,
   counts,
@@ -32,7 +32,7 @@ const raw = {
 const t = talk.parse(raw);
 const live = { ...t, id: "3", state: "running" as const };
 it("follows a talk through presentation day and moves on the next day", () => {
-  const next = { ...t, id: "2", scheduled_at: "2026-10-14" };
+  const next = talk.parse({ ...raw, id: "2", scheduled_at: new Date(2026, 9, 14, 12).toISOString() });
   const finished = { ...t, state: "finished" as const };
   expect(companionTalk([next, t], "2026-10-11")).toBe(t);
   expect(companionTalk([next, t], today)).toBe(t);
@@ -53,18 +53,20 @@ it("prefers the only running talk and never guesses when ambiguous", () => {
   expect(current([t], today)).toBe(t);
   expect(current([t], "2026-10-13")).toBeUndefined();
 });
-it("prioritizes today's talk in the menu bar even with three other talks running", () => {
+it("prioritizes today's talk across shortcuts, menu and widget even with other talks running", () => {
   const others = ["10", "11", "12"].map((id) => ({ ...live, id, scheduled_at: "2026-10-10" }));
-  expect(menuBarTalk([...others, t], today)).toBe(t);
-  expect(menuBarTalk([...others, live], today)).toBe(live);
-  expect(menuBarTalk([...others, t, live], today)).toBe(live);
-  expect(menuBarTalk([others[0], t], today)).toBe(t);
+  for (const resolve of [current, companionTalk]) {
+    expect(resolve([...others, t], today)).toBe(t);
+    expect(resolve([...others, live], today)).toBe(live);
+    expect(resolve([...others, t, live], today)).toBe(live);
+    expect(resolve([others[0], t], today)).toBe(t);
+  }
 });
 it("falls back to a single running talk but never guesses between today's talks", () => {
   const older = { ...live, scheduled_at: "2026-10-10" };
-  expect(menuBarTalk([older, { ...t, state: "finished" }], today)).toBe(older);
-  expect(menuBarTalk([older, t, { ...t, id: "8" }], today)).toBeUndefined();
-  expect(menuBarTalk([live, { ...live, id: "8" }], today)).toBeUndefined();
+  expect(current([older, { ...t, state: "finished" }], today)).toBe(older);
+  expect(current([older, t, { ...t, id: "8" }], today)).toBeUndefined();
+  expect(current([live, { ...live, id: "8" }], today)).toBeUndefined();
 });
 it("uses local calendar days and keeps finished talks out of upcoming", () => {
   expect(day(new Date(2026, 9, 12, 23))).toBe(today);
@@ -81,6 +83,18 @@ it("uses the server's poll URL and keeps large identifiers intact", () => {
   };
   expect(question.parse(q)).toEqual(q);
   expect(() => question.parse({ ...q, tiny_url: "file:///tmp/x" })).toThrow();
+});
+it("orders same-day talks by time, including finished talks in reverse", () => {
+  const early = talk.parse({ ...raw, id: "2", scheduled_at: new Date(2026, 9, 12, 8).toISOString() });
+  expect(groups([t, early], today)[1].items).toEqual([early, t]);
+  const finished = [early, t].map((item) => ({ ...item, state: "finished" as const }));
+  expect(groups(finished, today)[2].items).toEqual(finished.reverse());
+});
+it("only opens web URLs for slides", () => {
+  expect(deckUrl.safeParse("https://slides.example.org/demo").success).toBe(true);
+  for (const url of ["file:///tmp/test", "otherapp://open", "https://", "not a URL"]) {
+    expect(deckUrl.safeParse(url).success).toBe(false);
+  }
 });
 it("rejects duplicate or missing choices", () => {
   expect(() => pollInput("X", "multiple_select", " a\na ")).toThrow();

@@ -3,20 +3,20 @@ import {
   Color,
   getPreferenceValues,
   Icon,
-  launchCommand,
-  LaunchType,
   LocalStorage,
   MenuBarExtra,
   open,
   showHUD,
 } from "@raycast/api";
-import { showFailureToast, usePromise } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
+import { launch as launchCommand } from "./launch";
+import login from "./login";
 import { talks, engagement } from "./api";
-import { menuBarTalk } from "./model";
+import { current } from "./model";
 import { LoginRequired } from "./auth";
 
 async function status() {
-  const t = menuBarTalk(await talks());
+  const t = current(await talks());
   if (!t) return null;
   if (t.state !== "running") return { t };
   const { questions, messages, reactions } = await engagement(t.id);
@@ -32,15 +32,7 @@ export default function Status() {
   const needsLogin = error instanceof LoginRequired;
   const data = needsLogin ? undefined : snapshot;
   const t = data?.t;
-  async function launch(name: string) {
-    try {
-      await launchCommand({ name, type: LaunchType.UserInitiated, context: { talkId: t?.id } });
-    } catch (error) {
-      await showFailureToast(error, {
-        title: "Could not open Inalia command. Check that it’s enabled in Raycast.",
-      });
-    }
-  }
+  const launch = (name: string) => launchCommand(name, t?.id);
   return (
     <MenuBarExtra
       icon={{ source: "inaliaTemplate.png", tintColor: Color.PrimaryText }}
@@ -54,7 +46,7 @@ export default function Status() {
     >
       <MenuBarExtra.Item
         title={needsLogin ? "Log in to Inalia" : error ? "Check Inalia" : (t?.title ?? "Search Talks")}
-        onAction={() => launch(needsLogin ? "login" : t ? "current-talk" : "search-talks")}
+        onAction={needsLogin ? login : () => launch(t ? "current-talk" : "search-talks")}
       />
       {t && (
         <>

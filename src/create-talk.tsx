@@ -11,12 +11,12 @@ import {
 } from "@raycast/api";
 import { runAppleScript, useForm, usePromise } from "@raycast/utils";
 import { randomUUID } from "node:crypto";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { z } from "zod";
 import { saveTalk } from "./api";
 import { access } from "./auth";
 import { attempt, ErrorView } from "./shared";
-import { Talk } from "./model";
+import { deckUrl, Talk } from "./model";
 
 const event = z.object({ title: z.string(), date: z.string(), location: z.string().nullish() });
 type Event = z.infer<typeof event>;
@@ -87,14 +87,25 @@ export default function CreateTalk({ talk, refresh }: { talk?: Talk; refresh?: (
       deck: talk?.deck_url ?? "",
     },
     validation: {
-      title: (value) => (value?.trim() ? undefined : "Enter a talk title."),
+      title: (value) =>
+        !value?.trim() || value.trim().length > 100 ? "Enter a title of 1–100 characters." : undefined,
+      description: (value) => {
+        if (talk?.description && !value?.trim()) return "Enter a description.";
+        if (value && value.trim().length > 255) return "Use at most 255 characters.";
+      },
+      event: (value) => (value && value.trim().length > 50 ? "Use at most 50 characters." : undefined),
+      location: (value) => (value && value.trim().length > 50 ? "Use at most 50 characters." : undefined),
+      deck: (value) =>
+        value?.trim() && !deckUrl.safeParse(value.trim()).success
+          ? "Enter an HTTP or HTTPS URL of at most 255 characters."
+          : undefined,
       date: (value) => (value ? undefined : "Choose a date."),
     },
     onSubmit: async (values) => {
       await attempt(() => submit(values));
     },
   });
-  const [key] = useState(randomUUID);
+  const lastRequest = useRef<{ body: string; key: string } | undefined>(undefined);
   const { pop } = useNavigation();
   async function submit({ title, description, date, event, location, deck }: TalkFields) {
     if (!date) return;
@@ -108,18 +119,17 @@ export default function CreateTalk({ talk, refresh }: { talk?: Talk; refresh?: (
       return;
     setBusy(true);
     try {
-      const saved = await saveTalk(
-        {
-          title: title.trim(),
-          description: description.trim() || title.trim(),
-          date,
-          event_name: event.trim() || null,
-          event_location: location.trim() || null,
-          deck_url: deck.trim() || null,
-        },
-        key,
-        talk,
-      );
+      const fields = {
+        title: title.trim(),
+        description: description.trim(),
+        date,
+        event_name: event.trim() || null,
+        event_location: location.trim() || null,
+        deck_url: deck.trim() || null,
+      };
+      const body = JSON.stringify(fields);
+      if (lastRequest.current?.body !== body) lastRequest.current = { body, key: randomUUID() };
+      const saved = await saveTalk(fields, lastRequest.current.key, talk);
       pop();
       refresh?.();
       await showToast(Toast.Style.Success, talk ? "Talk updated" : "Talk created", saved.title);
@@ -162,12 +172,12 @@ export default function CreateTalk({ talk, refresh }: { talk?: Talk; refresh?: (
       <Form.TextArea
         {...itemProps.description}
         title="Description"
-        placeholder="Defaults to the talk title"
+        placeholder={talk ? "What is this talk about?" : "Defaults to the talk title"}
       />
       <Form.DatePicker {...itemProps.date} title="Local Time" type={Form.DatePicker.Type.DateTime} />
-      <Form.TextField {...itemProps.event} title="Event" />
+      <Form.TextField {...itemProps.event} title="Event" placeholder="Vue.js Amsterdam" />
       <Form.TextField {...itemProps.location} title="Location" placeholder="Room 204" />
-      <Form.TextField {...itemProps.deck} title="Deck URL" />
+      <Form.TextField {...itemProps.deck} title="Deck URL" placeholder="https://slides.example.com/my-talk" />
       {!talk && <Form.Description text="Use Actions → Choose Calendar Event to prefill from Calendar." />}
     </Form>
   );

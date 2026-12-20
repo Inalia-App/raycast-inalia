@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "inalia",
   "title": "Inalia",
-  "description": "Present talks, share QR codes, run polls and review audience feedback with Inalia. Requires Inalia Pro.",
+  "description": "Manage talks, share QR codes, run live polls and review audience feedback with an Inalia Pro account.",
   "icon": "inalia.png",
   "author": "barbapapazes",
   "license": "MIT",
@@ -33,7 +33,10 @@
       "title": "Search Talks",
       "subtitle": "Inalia",
       "description": "Find and edit talks, manage polls and control presentations",
-      "keywords": ["manage talks", "edit talk"],
+      "keywords": [
+        "manage talks",
+        "edit talk"
+      ],
       "mode": "view"
     },
     {
@@ -147,14 +150,25 @@
       "title": "Log in to Inalia",
       "subtitle": "Inalia",
       "description": "Connect or verify your Inalia presenter account in the browser",
-      "keywords": ["sign in", "connect", "authenticate"],
+      "keywords": [
+        "login",
+        "sign in",
+        "connect",
+        "authenticate"
+      ],
       "mode": "no-view"
     },
     {
       "name": "disconnect",
-      "title": "Sign out of Inalia",
+      "title": "Log out of Inalia",
       "subtitle": "Inalia",
-      "description": "Sign out of Inalia commands and widgets on this Mac",
+      "description": "Log out of Inalia commands and widgets on this Mac without disconnecting Raycast AI",
+      "keywords": [
+        "logout",
+        "sign out",
+        "disconnect",
+        "switch account"
+      ],
       "mode": "no-view"
     }
   ],
@@ -179,7 +193,8 @@
               {
                 "id": 71,
                 "title": "CSS Grid",
-                "scheduled_at": "2026-03-10",
+                "scheduled_at": "2026-03-10T10:00:00Z",
+                "timezone": "UTC",
                 "state": "finished"
               }
             ],
@@ -226,7 +241,8 @@
               {
                 "id": 72,
                 "title": "CSS Grid",
-                "scheduled_at": "2027-03-12",
+                "scheduled_at": "2027-03-12T10:00:00Z",
+                "timezone": "UTC",
                 "state": "disabled"
               }
             ],
@@ -264,13 +280,14 @@
         ]
       },
       {
-        "input": "@inalia Schedule a talk titled Web Fonts on May 3, 2030.",
+        "input": "@inalia Schedule a talk titled Web Fonts on May 3, 2030 at 10:00 UTC.",
         "mocks": {
           "manage_talks": {
             "talk": {
               "id": 73,
               "title": "Web Fonts",
-              "scheduled_at": "2030-05-03"
+              "scheduled_at": "2030-05-03T10:00:00Z",
+              "timezone": "UTC"
             }
           }
         },
@@ -282,7 +299,8 @@
                 "action": "create",
                 "data": {
                   "title": "Web Fonts",
-                  "scheduled_at": "2030-05-03"
+                  "scheduled_at": "2030-05-03T10:00:00Z",
+                  "timezone": "UTC"
                 }
               }
             }
@@ -298,13 +316,15 @@
               {
                 "id": 74,
                 "title": "CSS Grid",
-                "scheduled_at": "2030-05-04",
+                "scheduled_at": "2030-05-04T10:00:00Z",
+                "timezone": "UTC",
                 "state": "disabled"
               },
               {
                 "id": 75,
                 "title": "CSS Grid",
-                "scheduled_at": "2030-05-05",
+                "scheduled_at": "2030-05-05T10:00:00Z",
+                "timezone": "UTC",
                 "state": "disabled"
               }
             ],
@@ -372,10 +392,11 @@
     "publish": "npx @raycast/api@latest publish",
     "lint": "eslint src && prettier --check src",
     "test": "vitest run",
+    "prepare-store": "npm test && node scripts/prepare-store.mjs",
     "check": "tsc --noEmit"
   },
   "dependencies": {
-    "@raycast/api": "^2.17.1",
+    "@raycast/api": "^2.18.1",
     "@raycast/utils": "^2.3.3",
     "qrcode": "^1.5.4",
     "zod": "^4.6.7"

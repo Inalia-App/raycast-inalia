@@ -1,10 +1,9 @@
 import { z } from "zod";
-import { access, disconnect, LoginRequired } from "./auth";
+import { access, rejectAccess } from "./auth";
 import { answer, audience, feedback, id, pollInput, question, reaction, talk, Talk } from "./model";
 
-async function request(path: string, method = "GET", body?: object) {
-  const token = await access();
-  const response = await fetch(`https://api.inalia.app/v1/${path}`, {
+function send(token: string, path: string, method: string, body?: object, timeout = 20000) {
+  return fetch(`https://api.inalia.app/v1/${path}`, {
     method,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -14,17 +13,25 @@ async function request(path: string, method = "GET", body?: object) {
     },
     body: JSON.stringify(body),
     redirect: "error",
-    signal: AbortSignal.timeout(20000),
+    signal: AbortSignal.timeout(timeout),
   });
-  if (response.status === 401) {
-    await disconnect();
-    throw new LoginRequired();
-  }
+}
+
+async function request(path: string, method = "GET", body?: object) {
+  const token = await access();
+  const response = await send(token, path, method, body).catch((error) => {
+    if (method !== "GET") {
+      const view = path.includes("questions") ? "Browse Questions" : "Search Talks";
+      throw new Error(`Could not confirm the change. Check ${view} before trying again.`, { cause: error });
+    }
+    throw error;
+  });
+  if (response.status === 401) return rejectAccess(token);
   if (!response.ok) {
     const errors: Record<number, string> = {
       402: "The public API requires Inalia Pro.",
       403: /\/(audience-questions|feedback-messages)$/.test(path)
-        ? "Sign out and run Log in to Inalia with audience access enabled."
+        ? "Log out and run Log in to Inalia with audience access enabled."
         : "Check your account and write permissions. Highlighting is unavailable in demo mode.",
       404: "This item is no longer available. Refresh the list.",
       429: "Too many requests. Wait a minute before refreshing.",
@@ -57,7 +64,14 @@ async function pages<T>(path: string, schema: z.ZodType<T>) {
 
 const talkPath = (value: string) => `talks/${id.parse(value)}`;
 const questionPath = (value: string) => `questions/${id.parse(value)}`;
-export const account = async () => z.object({ username: z.string() }).parse((await request("me")).data);
+const presenter = z.object({ username: z.string() });
+export const account = async () => presenter.parse((await request("me")).data);
+
+// A logout preview must never refresh or invalidate credentials before confirmation.
+export async function logoutUsername(token: string) {
+  const response = await send(token, "me", "GET", undefined, 2000);
+  if (response.ok) return presenter.parse((await response.json()).data).username;
+}
 export const talks = () => pages("talks", talk);
 export const getTalk = async (id: string) => talk.parse((await request(talkPath(id))).data);
 export const questions = (id: string) => pages(`${talkPath(id)}/questions`, question);
@@ -105,6 +119,7 @@ export async function saveTalk({ date, ...fields }: TalkInput, key: string, orig
   if (!original) {
     const result = await request("talks", "POST", {
       ...fields,
+      description: fields.description || fields.title,
       scheduled_at,
       timezone,
       color: "#a855f7",
@@ -113,7 +128,10 @@ export async function saveTalk({ date, ...fields }: TalkInput, key: string, orig
     return talk.parse(result.data);
   }
   const changes = Object.fromEntries(
-    Object.entries(fields).filter(([field, value]) => original[field as keyof Talk] !== value),
+    Object.entries(fields).filter(([field, value]) => {
+      const previous = original[field as keyof Talk];
+      return (previous ?? "") !== (value ?? "");
+    }),
   );
   if (date.getTime() !== Date.parse(original.instant)) Object.assign(changes, { scheduled_at, timezone });
   return talk.parse((await request(talkPath(original.id), "PATCH", changes)).data);

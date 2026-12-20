@@ -1,19 +1,34 @@
 import { Widget } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { engagement, talks } from "../api";
-import { companionTalk } from "../model";
-import { fallback, schedule, talkActions } from "./shared";
-
-async function companion() {
-  const talk = companionTalk(await talks());
-  if (!talk || talk === "multiple") return talk;
-  const stats = talk.state === "disabled" ? undefined : await engagement(talk.id).catch(() => undefined);
-  return { talk, stats };
-}
+import { companionTalk, schedule, Talk } from "../model";
+import { LoginRequired } from "../auth";
+import { fallback, talkActions } from "./shared";
 
 export default function TalkCompanion() {
-  const { data, error, isLoading, revalidate } = usePromise(companion, [], { onError: () => {} });
+  // While visible, refresh live counts more often than the paginated talk list.
+  const liveTalk = useRef<{ talk: Talk; until: number } | undefined>(undefined);
+  const { data, error, isLoading, revalidate } = usePromise(
+    async () => {
+      const cached = liveTalk.current;
+      const reuse = cached && cached.until > Date.now();
+      const talk = reuse ? cached.talk : companionTalk(await talks());
+      if (!talk || talk === "multiple") return talk;
+      if (!reuse && talk.state === "running") liveTalk.current = { talk, until: Date.now() + 60000 };
+      const stats =
+        talk.state === "disabled"
+          ? undefined
+          : await engagement(talk.id).catch((error) => {
+              liveTalk.current = undefined;
+              if (error instanceof LoginRequired) throw error;
+              return undefined;
+            });
+      return { talk, stats };
+    },
+    [],
+    { onError: () => {} },
+  );
   const live = data && data !== "multiple" && data.talk.state === "running";
   useEffect(() => {
     if (isLoading) return;

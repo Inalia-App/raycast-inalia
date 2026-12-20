@@ -3,6 +3,7 @@ import { z } from "zod";
 export const id = z.string().regex(/^[1-9]\d{0,17}$/);
 const number = z.number().int().positive();
 const link = z.url({ protocol: /^https$/ });
+export const deckUrl = z.url({ protocol: /^https?$/ }).max(255);
 export const talk = z
   .object({
     id,
@@ -55,19 +56,27 @@ export function day(date = new Date()) {
     String(date.getDate()).padStart(2, "0"),
   ].join("-");
 }
+export function schedule(t: Talk) {
+  const date = new Date(t.instant);
+  const label = t.scheduled_at === day() ? "Today" : date.toLocaleDateString();
+  return `${label} · ${date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+}
+export function byTime(a: Talk, b: Talk) {
+  return Date.parse(a.instant) - Date.parse(b.instant);
+}
+// Use the same target in shortcuts, the menu bar and Talk Companion. A talk
+// left running on a previous date must not displace today's presentation.
+function currentCandidates(talks: Talk[], today: string) {
+  const scheduled = talks.filter((t) => t.state !== "finished" && t.scheduled_at === today);
+  const live = (scheduled.length ? scheduled : talks).filter((t) => t.state === "running");
+  return live.length ? live : scheduled;
+}
 export function current(talks: Talk[], today = day()) {
-  const live = talks.filter((t) => t.state === "running");
-  const candidates = live.length
-    ? live
-    : talks.filter((t) => t.state === "disabled" && t.scheduled_at.startsWith(today));
+  const candidates = currentCandidates(talks, today);
   return candidates.length === 1 ? candidates[0] : undefined;
 }
-export function menuBarTalk(talks: Talk[], today = day()) {
-  const scheduled = talks.filter((t) => t.state !== "finished" && t.scheduled_at.startsWith(today));
-  return current(scheduled.length ? scheduled : talks, today);
-}
 export function groups(talks: Talk[], today = day()) {
-  const sorted = [...talks].sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
+  const sorted = [...talks].sort(byTime);
   return [
     { title: "Live", items: sorted.filter((t) => t.state === "running") },
     {
@@ -85,19 +94,13 @@ export function groups(talks: Talk[], today = day()) {
   ];
 }
 export function companionTalk(talks: Talk[], today = day()) {
-  const [live, upcoming, previous] = groups(talks, today);
-  const scheduledToday = (t: Talk) => t.scheduled_at.startsWith(today);
-  // Match the menu bar's preference for today before falling back to other dates.
-  const nextDate = upcoming.items[0]?.scheduled_at.slice(0, 10);
-  const candidates = [
-    live.items.filter(scheduledToday),
-    upcoming.items.filter(scheduledToday),
-    previous.items.filter(scheduledToday),
-    live.items,
-    upcoming.items.filter((t) => t.scheduled_at.slice(0, 10) === nextDate),
-  ].find((items) => items.length);
-  if (!candidates) return undefined;
-  return candidates.length === 1 ? candidates[0] : "multiple";
+  const active = currentCandidates(talks, today);
+  if (active.length) return active.length === 1 ? active[0] : "multiple";
+  const [, upcoming, previous] = groups(talks, today);
+  const finished = previous.items.filter((t) => t.scheduled_at === today);
+  if (finished.length) return finished.length === 1 ? finished[0] : "multiple";
+  const [next, second] = upcoming.items;
+  return next && next.scheduled_at === second?.scheduled_at ? "multiple" : next;
 }
 export function promptError(prompt: string) {
   const length = prompt.trim().length;

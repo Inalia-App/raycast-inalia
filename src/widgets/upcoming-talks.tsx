@@ -1,8 +1,8 @@
 import { Widget } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { talks } from "../api";
-import { groups } from "../model";
-import { fallback, schedule, talkActions } from "./shared";
+import { groups, schedule } from "../model";
+import { fallback, talkActions } from "./shared";
 
 async function upcoming() {
   const [, next] = groups(await talks());

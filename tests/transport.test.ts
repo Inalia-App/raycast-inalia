@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { access, disconnect, LoginRequired } from "../src/auth";
 import { account, engagement, renamePoll, talks } from "../src/api";
 import login from "../src/login";
+import logout from "../src/disconnect";
 
 const mocks = vi.hoisted(() => ({
   getTokens: vi.fn(),
@@ -10,10 +11,14 @@ const mocks = vi.hoisted(() => ({
   authorizationRequest: vi.fn(),
   authorize: vi.fn(),
   failure: vi.fn(),
+  confirm: vi.fn(),
+  hud: vi.fn(),
   toast: { hide: vi.fn(), title: "" },
 }));
 vi.mock("@raycast/api", () => ({
   showToast: async () => mocks.toast,
+  confirmAlert: mocks.confirm,
+  showHUD: mocks.hud,
   Toast: { Style: { Animated: 0, Success: 1 } },
   OAuth: {
     RedirectMethod: { Web: "web" },
@@ -95,6 +100,58 @@ it("checks an existing session without consent and can sign out", async () => {
   expect(mocks.removeTokens).toHaveBeenCalledOnce();
 });
 
+it("reports a missing session without asking for confirmation", async () => {
+  await logout();
+  expect(mocks.hud).toHaveBeenCalledWith(expect.stringContaining("not logged in"));
+  expect(mocks.confirm).not.toHaveBeenCalled();
+  expect(mocks.removeTokens).not.toHaveBeenCalled();
+});
+
+it.each([false, true])(
+  "previews the account and only logs out after confirmation (%s)",
+  async (confirmed) => {
+    mocks.getTokens.mockResolvedValue(valid);
+    mocks.confirm.mockResolvedValue(confirmed);
+    vi.stubGlobal("fetch", async () => Response.json(user));
+    await logout();
+    expect(mocks.confirm.mock.calls[0][0].message).toContain("@presenter");
+    expect(mocks.confirm.mock.calls[0][0].message).toContain("Raycast AI");
+    expect(mocks.removeTokens).toHaveBeenCalledTimes(confirmed ? 1 : 0);
+    if (confirmed) expect(mocks.hud).toHaveBeenCalledWith(expect.stringContaining("@presenter"));
+    else expect(mocks.hud).not.toHaveBeenCalled();
+  },
+);
+
+it.each([expired, valid])("can log out locally without network access or token refresh", async (session) => {
+  mocks.getTokens.mockResolvedValue(session);
+  mocks.confirm.mockResolvedValue(true);
+  const http = vi.fn().mockRejectedValue(new Error("Offline"));
+  vi.stubGlobal("fetch", http);
+  await logout();
+  expect(http).toHaveBeenCalledTimes(session.isExpired() ? 0 : 1);
+  expect(mocks.removeTokens).toHaveBeenCalledOnce();
+  expect(mocks.hud).toHaveBeenCalledWith("Logged out of Inalia");
+});
+
+it("does not clear a new session or report success if credentials change during confirmation", async () => {
+  mocks.getTokens.mockResolvedValueOnce(valid).mockResolvedValue({ ...valid, accessToken: "new" });
+  mocks.confirm.mockResolvedValue(true);
+  vi.stubGlobal("fetch", async () => Response.json(user));
+  await logout();
+  expect(mocks.removeTokens).not.toHaveBeenCalled();
+  expect(mocks.failure).toHaveBeenCalledOnce();
+  expect(mocks.hud).not.toHaveBeenCalled();
+});
+
+it("does not invalidate a rejected token when cancelling logout", async () => {
+  mocks.getTokens.mockResolvedValue(valid);
+  mocks.confirm.mockResolvedValue(false);
+  vi.stubGlobal("fetch", async () => new Response(null, { status: 401 }));
+  await logout();
+  expect(mocks.confirm).toHaveBeenCalledOnce();
+  expect(mocks.removeTokens).not.toHaveBeenCalled();
+});
+
 it("shares a rotating refresh across concurrent reads", async () => {
   mocks.getTokens.mockResolvedValue(expired);
   const http = vi.fn(async () => Response.json(credentials));
@@ -111,6 +168,33 @@ it("requires Login after a rejected refresh without opening a browser", async ()
   await expect(account()).rejects.toBeInstanceOf(LoginRequired);
   expect(mocks.removeTokens).toHaveBeenCalledOnce();
   expect(mocks.authorize).not.toHaveBeenCalled();
+});
+
+it("does not clear a newer login on a delayed API rejection", async () => {
+  mocks.getTokens.mockResolvedValueOnce(valid).mockResolvedValue({ ...valid, accessToken: "new" });
+  vi.stubGlobal("fetch", async () => new Response(null, { status: 401 }));
+  await expect(account()).rejects.toThrow("session changed");
+  expect(mocks.removeTokens).not.toHaveBeenCalled();
+});
+
+it.each([true, false])(
+  "does not overwrite a new session after a competing refresh (success: %s)",
+  async (ok) => {
+    mocks.getTokens.mockResolvedValueOnce(expired).mockResolvedValue({ ...valid, refreshToken: "new" });
+    vi.stubGlobal("fetch", async () =>
+      ok ? Response.json(credentials) : Response.json({ error: "invalid_grant" }, { status: 400 }),
+    );
+    await expect(access()).rejects.toThrow("session changed");
+    expect(mocks.setTokens).not.toHaveBeenCalled();
+    expect(mocks.removeTokens).not.toHaveBeenCalled();
+  },
+);
+
+it("does not restore credentials when signed out during a refresh", async () => {
+  mocks.getTokens.mockResolvedValueOnce(expired).mockResolvedValue(undefined);
+  vi.stubGlobal("fetch", async () => Response.json(credentials));
+  await expect(access()).rejects.toBeInstanceOf(LoginRequired);
+  expect(mocks.setTokens).not.toHaveBeenCalled();
 });
 
 it.each([401, 403, 503])("never replays a rejected write (%i)", async (status) => {

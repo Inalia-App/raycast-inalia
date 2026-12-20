@@ -17,7 +17,7 @@ import { useAI, usePromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { control, inbox, messages, reactions, talks } from "./api";
 import { attempt, change, ErrorView, TalkViewProps } from "./shared";
-import { escapeText } from "./model";
+import { byTime, escapeText } from "./model";
 
 export function Audience({ talk, root }: TalkViewProps) {
   const key = `triage:${talk.id}`;
@@ -109,7 +109,7 @@ export function Audience({ talk, root }: TalkViewProps) {
                   <Action
                     key={status}
                     icon={Icon.CheckCircle}
-                    title={`Mark ${status} on This Mac`}
+                    title={`Mark as ${status[0].toUpperCase() + status.slice(1)} on This Mac`}
                     onAction={() => attempt(() => mark(q.id, status))}
                   />
                 ))}
@@ -170,7 +170,7 @@ export function Feedback({ talk, root }: TalkViewProps) {
       const others = compare
         ? (await talks())
             .filter((t) => t.state === "finished" && t.id !== talk.id)
-            .sort((a, b) => b.scheduled_at.localeCompare(a.scheduled_at))
+            .sort((a, b) => byTime(b, a))
             .slice(0, 2)
         : [];
       const entries = [

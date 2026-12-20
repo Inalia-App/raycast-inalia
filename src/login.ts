@@ -12,7 +12,7 @@ export default async function login() {
       return account();
     });
     toast.style = Toast.Style.Success;
-    toast.title = `Signed in as @${user.username}`;
+    toast.title = `Logged in as @${user.username}`;
     toast.message = "Run Search Talks to get started.";
   } catch (error) {
     await toast.hide();

@@ -71,7 +71,7 @@ it("uses only authenticated public API requests and preserves decimal IDs and cu
 });
 
 it("stops on repeated cursors", async () => {
-  const http = vi.fn(() => page([], "again"));
+  const http = vi.fn(async () => page([], "again"));
   vi.stubGlobal("fetch", http);
   await expect(talks()).rejects.toThrow("repeated page");
   expect(http).toHaveBeenCalledTimes(2);
@@ -142,6 +142,29 @@ it("sends an instant, time zone and idempotency key on create but patches only c
     [`${base}/talks/${t.id}`, "PATCH", { title: "CSS Grid" }],
     [`${base}/questions/22`, "PATCH", { question: "How?" }],
   ]);
+});
+
+it("defaults descriptions only on create and leaves empty fields alone on edit", async () => {
+  const http = vi.fn(async (_url, _init) => Response.json({ data: raw }));
+  vi.stubGlobal("fetch", http);
+  const fields = {
+    title: t.title,
+    date: new Date(t.instant),
+    description: "",
+    event_location: "Room 1",
+    deck_url: null,
+  };
+  await saveTalk(fields, "key");
+  await saveTalk(fields, "key", { ...t, description: null });
+  expect(JSON.parse(http.mock.calls[0][1].body).description).toBe(t.title);
+  expect(JSON.parse(http.mock.calls[1][1].body)).toEqual({ event_location: "Room 1" });
+});
+
+it("directs presenters to check for a poll after a timeout without replaying it", async () => {
+  const http = vi.fn().mockRejectedValue(new Error("timeout"));
+  vi.stubGlobal("fetch", http);
+  await expect(createPoll(t.id, "Ready?", "yes", "")).rejects.toThrow("Check Browse Questions");
+  expect(http).toHaveBeenCalledOnce();
 });
 
 it("expands poll choices into public API options", async () => {
