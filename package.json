@@ -128,10 +128,18 @@
       "mode": "view"
     },
     {
+      "name": "login",
+      "title": "Log in to Inalia",
+      "subtitle": "Inalia",
+      "description": "Connect or verify your Inalia presenter account in the browser",
+      "keywords": ["sign in", "connect", "authenticate"],
+      "mode": "no-view"
+    },
+    {
       "name": "disconnect",
       "title": "Sign out of Inalia",
       "subtitle": "Inalia",
-      "description": "Remove the local Inalia session",
+      "description": "Remove the local Inalia presenter session",
       "mode": "no-view"
     }
   ],

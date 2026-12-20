@@ -6,7 +6,7 @@ Control [Inalia](https://inalia.app) from your Mac while presenting in Slidev, K
 
 You'll need [Raycast](https://www.raycast.com/) on macOS and a verified [Inalia account](https://inalia.app) with access to talks. No API key is required.
 
-1. Run **Search Talks** in Raycast. Complete browser sign-in and return to Raycast. Allow write access if you want to change talks or post questions.
+1. Run **Log in to Inalia** in Raycast. Complete browser sign-in and return to Raycast. Allow write access if you want to change talks or post questions. **Search Talks** can still sign you in automatically. To switch presenter accounts, sign out first.
 2. If you have no talks yet, run **Create Talk** and enter a title and date. Return to **Search Talks** and select a talk. Press **Return** to open its dashboard or **⌘ K** for all actions, including opening the deck or editing the talk.
 3. Set a Raycast alias such as `in` for Search Talks, and global hotkeys for **Show QR Code** and **Audience Questions**. Enable **Talk Status** in Raycast settings for the menu bar.
 
@@ -29,7 +29,8 @@ The menu bar prioritizes today's talks, even if older talks are still running. I
 | Generate Poll from Selection | Use the draft action to send up to 5,000 selected characters to Raycast AI after confirmation. Review and edit before creating the question. |
 | Feedback Inbox | Read messages, copy testimonials, inspect reaction totals, summarize or compare with up to two other finished talks. |
 | Create Talk | Enter a title and date or use **Choose Calendar Event** to prefill from the next 30 days in Apple Calendar. Review the fields before confirming. |
-| Sign out of Inalia | Remove the OAuth session from this Mac. Revoke the connection from your Inalia account to invalidate it on the server. |
+| Log in to Inalia | Connect your presenter account or verify an existing session without fetching the full talk list. Also available from Talk Status when signed out. |
+| Sign out of Inalia | Remove the presenter OAuth session from this Mac. Revoke the connection from your Inalia account to invalidate it on the server. |
 
 ### Raycast AI
 
